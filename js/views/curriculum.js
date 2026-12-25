@@ -514,12 +514,13 @@ function renderS5ReadWrite(el, data, container, ctx) {
       </div>
 
       <div class="space-y-2.5">
-        <div class="text-xs font-bold text-[#15535e] uppercase">Câu hỏi đọc hiểu (Tiếng Việt)</div>
+        <div class="text-xs font-bold text-[#15535e] uppercase">읽기 질문 — Câu hỏi & Đáp án tiếng Hàn (Chạm từ để tra)</div>
         ${rp.questions.map((q, idx) => {
           const picked = readingAnswers[idx];
           return `
             <div class="p-3.5 rounded-xl border border-[#e1ebea] bg-white space-y-2">
-              <div class="font-bold text-sm text-[#172b30]">Câu ${idx + 1}: ${q.q}</div>
+              <div class="font-bold text-sm kr text-[#172b30]">Câu ${idx + 1}: ${makeInteractiveKorean(q.q)}</div>
+              ${showReadingVi && q.qVi ? `<div class="text-xs text-[#607377]">🇻🇳 ${q.qVi}</div>` : ''}
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${q.options.map((opt, oi) => {
                   let cls = 'bg-[#f9fbfb] border-[#e1ebea]';
@@ -527,7 +528,7 @@ function renderS5ReadWrite(el, data, container, ctx) {
                     if (oi === q.answer) cls = 'bg-[#f7ffe0] border-[#4c6b22] text-[#4c6b22] font-bold';
                     else if (oi === picked) cls = 'bg-[#fde8ee] border-[#a83d5d] text-[#a83d5d]';
                   }
-                  return `<button data-r-ans="${idx}:${oi}" class="p-2 rounded-xl border text-left text-xs sm:text-sm cursor-pointer ${cls}">${opt}</button>`;
+                  return `<button data-r-ans="${idx}:${oi}" class="p-2.5 rounded-xl border text-left text-xs sm:text-sm kr cursor-pointer ${cls}">${opt}</button>`;
                 }).join('')}
               </div>
               ${picked != null && q.explain ? `<div class="text-xs text-[#607377]">💡 ${q.explain}</div>` : ''}

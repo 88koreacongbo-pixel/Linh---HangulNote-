@@ -73,41 +73,79 @@ export const FULL_TEXTBOOK_LESSONS = {
     ],
     listeningExercises: [
       {
-        title: 'Nghe 1 (듣기 1): Nghe câu giới thiệu và chọn quốc tịch đúng',
-        audio: '안녕하세요? 저는 지훈입니다. 한국 사람입니다. 대학교 학생입니다.',
-        scriptVi: 'Xin chào? Tôi là Jihun. Tôi là người Hàn Quốc. Tôi là sinh viên đại học.',
-        q: 'Bạn Jihun (지훈) là người nước nào và làm nghề gì?',
-        options: ['Người Việt Nam · Nhân viên công ty', 'Người Hàn Quốc · Sinh viên đại học', 'Người Nhật Bản · Bác sĩ', 'Người Mỹ · Giáo viên'],
-        answer: 1,
-        explain: 'Trong audio nói rõ: "한국 사람입니다. 대학교 학생입니다."'
+        title: '듣기 1 (Làm quen · tr.39): Nghe giới thiệu nghề nghiệp và chọn nghề đúng',
+        audio: '안녕하세요? 저는 의사입니다. 병원에서 일합니다.',
+        scriptVi: 'Xin chào? Tôi là bác sĩ. Tôi làm việc ở bệnh viện.',
+        q: '이 사람의 직업은 무엇입니까?',
+        options: ['의사입니다.', '선생님입니다.', '회사원입니다.', '은행원입니다.'],
+        answer: 0,
+        explain: 'Audio: "저는 의사입니다." = Tôi là bác sĩ.'
       },
       {
-        title: 'Nghe 2 (듣기 2): Nghe hội thoại và chọn nghề nghiệp của bạn Hoa (화 씨)',
-        audio: '화 씨는 선생님입니까? 아니요, 저는 선생님이 아닙니다. 은행원입니다.',
-        scriptVi: 'Hoa có phải là giáo viên không? Không, tôi không phải giáo viên. Tôi là nhân viên ngân hàng.',
-        q: 'Nghề nghiệp thật của bạn Hoa là gì?',
-        options: ['Giáo viên (선생님)', 'Bác sĩ (의사)', 'Nhân viên ngân hàng (은행원)', 'Sinh viên (학생)'],
-        answer: 2,
-        explain: '"선생님이 아닙니다. 은행원입니다." = Không phải giáo viên, là nhân viên ngân hàng.'
+        title: '듣기 2 (Luyện nghe O–X · tr.40 câu 1): Nghe hội thoại và chọn Đúng (O) hay Sai (X)',
+        audio: '남 씨는 학생입니까? 네, 저는 한국대학교 학생입니다.',
+        scriptVi: 'Nam có phải là sinh viên không? Vâng, tôi là sinh viên Đại học Hàn Quốc.',
+        q: '남 씨는 학생입니다.',
+        options: ['O (맞습니다 — Đúng)', 'X (틀립니다 — Sai)'],
+        answer: 0,
+        explain: 'Đúng (O): "네, 저는 한국대학교 학생입니다."'
       },
       {
-        title: 'Nghe 3 (듣기 3 — Đúng/Sai O–X): Nghe và xác định nhận định sau Đúng hay Sai',
-        audio: '제 이름은 민아입니다. 저는 베트남에 사는 한국어 선생님입니다. 만나서 반갑습니다.',
-        scriptVi: 'Tên tôi là Mina. Tôi là giáo viên tiếng Hàn sống tại Việt Nam. Rất vui được gặp bạn.',
-        q: 'Nhận định: "Mina là nhân viên công ty sống ở Mỹ." — Đúng (O) hay Sai (X)?',
-        options: ['O (Đúng)', 'X (Sai)'],
+        title: '듣기 3 (Luyện nghe O–X · tr.40 câu 2): Nghe hội thoại và chọn Đúng (O) hay Sai (X)',
+        audio: '이지훈 씨는 회사원입니까? 아니요, 회사원이 아닙니다. 은행원입니다.',
+        scriptVi: 'Lee Jihun là nhân viên công ty phải không? Không, không phải. Là nhân viên ngân hàng.',
+        q: '이지훈 씨는 회사원입니다.',
+        options: ['O (맞습니다 — Đúng)', 'X (틀립니다 — Sai)'],
         answer: 1,
-        explain: 'Sai (X) vì Mina là giáo viên tiếng Hàn sống tại Việt Nam (베트남에 사는 한국어 선생님).'
+        explain: 'Sai (X): 이지훈 씨는 은행원입니다 (nhân viên ngân hàng).'
+      },
+      {
+        title: '듣기 4 (Luyện nghe O–X · tr.40 câu 3): Nghe hội thoại và chọn Đúng (O) hay Sai (X)',
+        audio: '조현우 씨는 공무원입니까? 네, 공무원입니다.',
+        scriptVi: 'Jo Hyeonwoo là công chức phải không? Vâng, là công chức.',
+        q: '조현우 씨는 공무원입니다.',
+        options: ['O (맞습니다 — Đúng)', 'X (틀립니다 — Sai)'],
+        answer: 0,
+        explain: 'Đúng (O): "네, 공무원입니다."'
+      },
+      {
+        title: '듣기 5 (Nâng cao · tr.41 hội thoại 1): Nghe hội thoại giữa 수빈 và 화',
+        audio: '안녕하세요? 박수빈입니다. 안녕하세요? 화입니다. 반갑습니다. 화 씨는 의사입니까? 네, 의사입니다. 박수빈 씨는 선생님입니까? 네, 한국어 선생님입니다.',
+        scriptVi: 'Xin chào? Tôi là Park Subin. Xin chào? Tôi là Hoa. Hoa là bác sĩ phải không? Vâng, tôi là bác sĩ. Park Subin là giáo viên phải không? Vâng, tôi là giáo viên tiếng Hàn.',
+        q: '박수빈 씨의 직업은 무엇입니까?',
+        options: ['의사입니다.', '한국어 선생님입니다.', '학생입니다.', '회사원입니다.'],
+        answer: 1,
+        explain: 'Trong hội thoại: "네, 한국어 선생님입니다."'
+      },
+      {
+        title: '듣기 6 (Nâng cao · tr.41 hội thoại 2): Nghe hội thoại giữa 지훈, 히엔 và 준영',
+        audio: '히엔 씨, 이 사람은 박준영 씨입니다. 안녕하세요? 박준영입니다. 안녕하세요? 제 이름은 히엔입니다. 히엔 씨는 학생입니까? 네, 학생입니다. 박준영 씨는 회사원입니까? 아니요, 학생입니다.',
+        scriptVi: 'Hiền ơi, đây là Park Junyoung. Hiền là sinh viên phải không? Vâng. Park Junyoung là nhân viên công ty phải không? Không, là sinh viên.',
+        q: '박준영 씨는 회사원입니까?',
+        options: ['네, 회사원입니다.', '아니요, 학생입니다.', '아니요, 의사입니다.', '아니요, 선생님입니다.'],
+        answer: 1,
+        explain: '준영 trả lời: "아니요, 학생입니다."'
+      },
+      {
+        title: '듣기 7 (Nâng cao · tr.41 bài 2): Nghe hội thoại của 남 씨',
+        audio: '실례지만 이지훈 씨입니까? 아니요, 저는 박준영입니다. 이지훈 씨는 저기 있습니다. 아, 죄송합니다. 저는 베트남 학생 남입니다.',
+        scriptVi: 'Xin lỗi anh có phải Lee Jihun không? Không, tôi là Park Junyoung. Lee Jihun ở đằng kia. À xin lỗi, tôi là Nam sinh viên Việt Nam.',
+        q: '남 씨는 누구를 찾고 있습니까? 그리고 남 씨의 직업은 무엇입니까?',
+        options: ['박준영 씨 · 의사', '이지훈 씨 · 학생', '최정우 씨 · 회사원', '박준영 씨 · 학생'],
+        answer: 1,
+        explain: 'Nam tìm 이지훈 씨 ("이지훈 씨입니까?") và tự giới thiệu là 학생 ("베트남 학생 남입니다").'
       }
     ],
     readingPassage: {
-      kr: '안녕하세요? 제 이름은 린입니다. 저는 베트남 사람입니다. 하노이 대학교 학생입니다. 제 친구 민수 씨는 한국 사람입니다. 민수 씨는 한국 회사원입니다. 우리는 만나서 정말 반갑습니다.',
-      vi: 'Xin chào? Tên tôi là Linh. Tôi là người Việt Nam. Tôi là sinh viên Đại học Hà Nội. Bạn tôi Minsu là người Hàn Quốc. Minsu là nhân viên công ty Hàn Quốc. Chúng tôi gặp nhau thật sự rất vui.',
+      kr: '안녕하세요? 제 이름은 리양입니다. 중국 사람입니다. 저는 공무원입니다.\n\n[학생증] 이름: 박준영 · 학교: 한국대학교 국어국문학과\n[명함] KB 국민은행 · 조현우',
+      vi: 'Xin chào? Tên tôi là Liyang. Tôi là người Trung Quốc. Tôi là công chức.\n[Thẻ sinh viên] Tên: Park Junyoung · Trường: ĐH Hàn Quốc khoa Ngôn ngữ & Văn học Hàn.\n[Danh thiếp] Ngân hàng KB Kookmin · Jo Hyeonwoo.',
       questions: [
-        { q: 'Bạn Linh (린) hiện là gì?', options: ['Bác sĩ', 'Sinh viên Đại học Hà Nội', 'Nhân viên ngân hàng', 'Giáo viên'], answer: 1, explain: '"하노이 대학교 학생입니다."' },
-        { q: 'Bạn Minsu (민수) làm nghề gì?', options: ['Sinh viên', 'Bác sĩ', 'Nhân viên công ty', 'Giáo viên'], answer: 2, explain: '"민수 씨는 한국 회사원입니다."' }
+        { q: '이 사람은 리양입니까?', qVi: 'Người này là Liyang phải không?', options: ['네, 리양입니다.', '아니요, 박준영입니다.'], answer: 0, explain: '"제 이름은 리양입니다."' },
+        { q: '리양 씨는 중국 학생입니까?', qVi: 'Liyang là học sinh Trung Quốc phải không?', options: ['네, 중국 학생입니다.', '아니요, 중국 공무원입니다.'], answer: 1, explain: '"중국 사람입니다. 저는 공무원입니다."' },
+        { q: '[학생증] 박준영 씨는 학생입니까?', qVi: 'Theo thẻ sinh viên, Park Junyoung là học sinh phải không?', options: ['O (네, 학생입니다.)', 'X (아니요, 회사원입니다.)'], answer: 0, explain: 'Thẻ ghi rõ 학생증 — 한국대학교.' },
+        { q: '[명함] 조현우 씨는 한국어 선생님입니까?', qVi: 'Theo danh thiếp, Jo Hyeonwoo là giáo viên tiếng Hàn phải không?', options: ['O (네, 선생님입니다.)', 'X (아니요, 은행원입니다.)'], answer: 1, explain: 'Danh thiếp ghi KB 국민은행 (Ngân hàng KB) → nhân viên ngân hàng (은행원).' }
       ],
-      writingTask: 'Luyện viết (쓰기): Hãy tự viết 3 câu giới thiệu tên, quốc tịch và nghề nghiệp của bạn bằng đuôi -입니다 hoặc -이에요/예요.'
+      writingTask: '쓰기 (Luyện viết · tr.43): 자기소개를 써 보세요. (Hãy viết 3–4 câu tự giới thiệu tên, quốc tịch, nghề nghiệp bằng tiếng Hàn).'
     },
     workbook: [
       { type: 'fill', before: '저', after: ' 베트남 사람입니다.', answer: '는', hint: 'Tiểu từ chủ đề (không patchim)', explain: '저 không patchim + 는.' },
@@ -120,15 +158,17 @@ export const FULL_TEXTBOOK_LESSONS = {
       { type: 'fill', before: '만나서 ', after: '. (Rất vui được gặp bạn)', answer: '반갑습니다', hint: 'Cụm chào hỏi quen thuộc', explain: '만나서 반갑습니다 [만나서 반갑씀니다].' }
     ],
     wbVocabMCQ: [
-      { q: 'Từ nào có nghĩa là "Nhân viên ngân hàng"?', options: ['회사원', '은행원', '선생님', '의사'], answer: 1, explain: '은행 (ngân hàng) + 원 (viên) = 은행원.' },
-      { q: 'Từ nào là tên nước "Nhật Bản"?', options: ['한국', '중국', '일본', '미국'], answer: 2, explain: '일본 = Nhật Bản.' },
-      { q: 'Cụm "만나서 반갑습니다" dùng khi nào?', options: ['Khi chào tạm biệt', 'Khi gặp mặt lần đầu (Rất vui được gặp)', 'Khi xin lỗi', 'Khi hỏi giá tiền'], answer: 1, explain: '만나서 반갑습니다 = Rất vui được gặp bạn.' },
-      { q: 'Từ gốc Hán-Việt "Học Sinh" là từ nào?', options: ['선생님', '학생', '회사원', '의사'], answer: 1, explain: '학 (Học) + 생 (Sinh) = 학생.' }
+      { q: '(SBT tr.18) A: 뚜안 씨는 학생입니까? — B: ___', options: ['네, 뚜안입니다.', '네, 학생입니다.'], answer: 1, explain: 'Hỏi nghề nghiệp (학생입니까?) → trả lời 네, 학생입니다.' },
+      { q: '(SBT tr.18) A: 이 사람은 루이엔 씨입니까? — B: ___', options: ['네, 저는 학생입니다.', '아니요, 흐엉 씨입니다.'], answer: 1, explain: 'Phủ định và đính chính đúng tên: 아니요, 흐엉 씨입니다.' },
+      { q: '(SBT tr.18) A: 안녕하세요? 저는 최정우입니다. — B: ___', options: ['안녕하세요? 저는 이유나 씨입니다.', '반갑습니다. 제 이름은 히엔입니다.'], answer: 1, explain: 'Không bao giờ gắn "씨" sau tên của chính bản thân mình!' },
+      { q: '(SBT tr.18) A: 마이클 씨는 미국 사람입니까? — B: ___', options: ['네, 미국 사람입니까.', '아니요, 호주 사람입니다.'], answer: 1, explain: 'Câu trả lời phải dùng đuôi trần thuật 입니다, không dùng 입니까.' }
     ],
     wbDialogues: [
-      { a: 'A: 안녕하세요? 민수 씨는 학생입니까?', bBefore: 'B: 네, 저는 대학교 학생', bAfter: '.', answer: '입니다', explain: 'Trả lời trang trọng cho 입니까? dùng 입니다.' },
-      { a: 'A: 린 씨는 어느 나라 사람이에요?', bBefore: 'B: 저는 베트남 사람', bAfter: '.', answer: '이에요', explain: '사람 có patchim ㅁ → 이에요.' },
-      { a: 'A: 유진 씨는 선생님이에요?', bBefore: 'B: 아니요, 저는 선생님이 아니에요. 회사원', bAfter: '.', answer: '이에요', explain: '회사원 có patchim ㄴ → 이에요.' }
+      { a: '(SBT tr.19) A: ___ / B: 반갑습니다.', bBefore: 'A: ', bAfter: '', answer: '처음 뵙겠습니다.', explain: 'Câu chào gặp lần đầu tương ứng với 반갑습니다.' },
+      { a: '(SBT tr.19) A: 이 사람은 흐엉 씨입니까?', bBefore: 'B: 네, 흐엉 씨', bAfter: '.', answer: '입니다', explain: 'Trả lời khẳng định trang trọng.' },
+      { a: '(SBT tr.19) A: 회사원입니까?', bBefore: 'B: 아니요, 선생님', bAfter: '.', answer: '입니다', explain: 'Đính chính nghề nghiệp: 아니요, 선생님입니다.' },
+      { a: '(SBT tr.19) A: 일본 사람입니까?', bBefore: 'B: 아니요, 중국 사람', bAfter: '.', answer: '입니다', explain: 'Đính chính quốc tịch: 아니요, 중국 사람입니다.' },
+      { a: '(SBT tr.19) A: 안녕히 가세요.', bBefore: 'B: 안녕히 ', bAfter: '.', answer: '계세요', explain: 'Người ở lại nói 안녕히 가세요, người ra về đáp 안녕히 계세요.' }
     ],
     wbTranslate: [
       { vi: 'Tôi là người Việt Nam. (Đuôi -입니다)', answer: '저는 베트남 사람입니다.' },
@@ -202,46 +242,67 @@ export const FULL_TEXTBOOK_LESSONS = {
     ],
     listeningExercises: [
       {
-        title: 'Nghe 1 (듣기 1): Nghe mô tả phòng học và chọn đồ vật KHÔNG CÓ',
+        title: '듣기 1 (Bài 2): Nghe mô tả phòng học và chọn đồ vật KHÔNG CÓ',
         audio: '우리 교실에 책상하고 의자가 있어요. 컴퓨터도 있어요. 하지만 텔레비전은 없어요.',
-        scriptVi: 'Trong lớp học của chúng tôi có bàn và ghế. Có cả máy tính nữa. Nhưng không có TV.',
-        q: 'Đồ vật nào KHÔNG CÓ trong phòng học?',
-        options: ['Bàn học (책상)', 'Máy tính (컴퓨터)', 'TV (텔레비전)', 'Ghế (의자)'],
+        scriptVi: 'Trong lớp học có bàn, ghế và máy tính. Nhưng không có TV.',
+        q: '우리 교실에 무엇이 없습니까?',
+        options: ['책상', '컴퓨터', '텔레비전', '의자'],
         answer: 2,
-        explain: '"하지만 텔레비전은 없어요." = Nhưng không có TV.'
+        explain: '"하지만 텔레비전은 없어요."'
       },
       {
-        title: 'Nghe 2 (듣기 2): Nghe hỏi đường trong trường',
+        title: '듣기 2 (Bài 2): Nghe hỏi đường trong trường',
         audio: '실례지만 화장실이 어디에 있어요? 저기 도서관 일 층에 있어요.',
-        scriptVi: 'Xin lỗi cho hỏi nhà vệ sinh ở đâu ạ? Ở tầng 1 thư viện đằng kia ạ.',
-        q: 'Nhà vệ sinh nằm ở đâu?',
-        options: ['Tầng 1 thư viện', 'Bên trong phòng học', 'Trước cổng trường', 'Tầng 2 căn tin'],
+        scriptVi: 'Xin lỗi nhà vệ sinh ở đâu ạ? Ở tầng 1 thư viện đằng kia ạ.',
+        q: '화장실이 어디에 있습니까?',
+        options: ['도서관 1층', '교실 안', '학교 앞', '식당 2층'],
         answer: 0,
-        explain: '"저기 도서관 일 층에 있어요." = Ở tầng 1 thư viện đằng kia.'
+        explain: '"저기 도서관 일 층에 있어요."'
+      },
+      {
+        title: '듣기 3 (Bài 2): Nghe hội thoại hỏi đồ vật',
+        audio: '이것은 무엇입니까? 공책입니다. 저것은 무엇입니까? 저것은 한국어 사전입니다.',
+        scriptVi: 'Cái này là gì? Là quyển vở. Cái kia là gì? Là từ điển tiếng Hàn.',
+        q: '저것은 무엇입니까?',
+        options: ['공책입니다.', '한국어 사전입니다.', '시계입니다.', '가방입니다.'],
+        answer: 1,
+        explain: '"저것은 한국어 사전입니다."'
+      },
+      {
+        title: '듣기 4 (Bài 2 O–X): Nghe giới thiệu trường học',
+        audio: '여기는 한국대학교입니다. 학교 안에 도서관과 학생 식당이 있습니다. 하지만 은행은 없습니다.',
+        scriptVi: 'Đây là Đại học Hàn Quốc. Trong trường có thư viện và căn tin sinh viên. Nhưng không có ngân hàng.',
+        q: '학교 안에 은행이 있습니다.',
+        options: ['O (맞습니다 — Đúng)', 'X (틀립니다 — Sai)'],
+        answer: 1,
+        explain: 'Sai (X): "하지만 은행은 없습니다."'
       }
     ],
     readingPassage: {
       kr: '여기는 한국 대학교입니다. 학교 안에 도서관, 식당, 그리고 편의점이 있습니다. 제 교실은 2층에 있습니다. 교실 안에 책상, 의자, 칠판, 그리고 컴퓨터가 있습니다. 학생들이 지금 교실에 있습니다.',
       vi: 'Đây là Đại học Hàn Quốc. Trong trường có thư viện, căn tin và cửa hàng tiện lợi. Lớp học của tôi ở tầng 2. Trong lớp có bàn, ghế, bảng đen và máy tính. Các học sinh hiện đang ở trong lớp.',
       questions: [
-        { q: 'Lớp học của người viết ở tầng mấy?', options: ['Tầng 1', 'Tầng 2', 'Tầng 3', 'Tầng hầm'], answer: 1, explain: '"제 교실은 2층에 있습니다."' },
-        { q: 'Địa điểm nào được nhắc tới nằm trong trường?', options: ['Bệnh viện', 'Thư viện, căn tin, cửa hàng tiện lợi', 'Rạp chiếu phim', 'Ngân hàng'], answer: 1, explain: '"도서관, 식당, 그리고 편의점이 있습니다."' }
+        { q: '제 교실은 몇 층에 있습니까?', qVi: 'Lớp học của tôi ở tầng mấy?', options: ['1층에 있습니다.', '2층에 있습니다.', '3층에 있습니다.', '지하에 있습니다.'], answer: 1, explain: '"제 교실은 2층에 있습니다."' },
+        { q: '학교 안에 무엇이 있습니까?', qVi: 'Trong trường có những địa điểm nào?', options: ['병원과 은행', '도서관, 식당, 편의점', '영화관과 공원', '우체국과 서점'], answer: 1, explain: '"도서관, 식당, 그리고 편의점이 있습니다."' }
       ],
-      writingTask: 'Luyện viết (쓰기): Hãy viết 3–4 câu miêu tả căn phòng hoặc góc học tập của bạn (dùng 에 있어요 / 없어요).'
+      writingTask: '쓰기 (Luyện viết): 여러분의 교실이나 방을 소개해 보세요. (Hãy viết 3–4 câu miêu tả phòng học/phòng của bạn bằng tiếng Hàn).'
     },
     workbook: [
-      { type: 'fill', before: '여기', after: ' 우리 학교입니다.', answer: '는', hint: '여기 không patchim', explain: '여기 + 는.' },
-      { type: 'fill', before: '교실에 책상', after: ' 있어요.', answer: '이', hint: '책상 có patchim ㅇ', explain: 'Có patchim + 이.' },
-      { type: 'fill', before: '가방에 의자', after: ' 없어요.', answer: '가', hint: '의자 không patchim', explain: 'Không patchim + 가.' },
-      { type: 'fill', before: '지금 도서관', after: ' 있어요. (Chỉ vị trí tĩnh)', answer: '에', hint: 'Đi với 있다 dùng 에', explain: 'Địa điểm + 에 + 있다.' },
-      { type: 'fill', before: '책상 위', after: ' 컴퓨터가 있어요.', answer: '에', hint: 'Trên bàn', explain: 'Vị trí "trên bàn" = 책상 위에.' },
-      { type: 'fill', before: '화장실이 어디에 ', after: '? (Đuôi lịch sự)', answer: '있어요', hint: '있다 → 있어요', explain: 'Chia đuôi lịch sự của 있다 là 있어요.' }
+      { type: 'fill', before: '(SBT tr.22) ', after: '는 어디입니까? — 도서관입니다. (여기/어디/무엇/이것)', answer: '여기', hint: 'Chọn từ trong: 무엇, 어디, 여기, 이것', explain: '여기는 어디입니까? (Đây là đâu?).' },
+      { type: 'fill', before: '(SBT tr.22) 저기는 ', after: '입니까? — 교실입니다.', answer: '어디', hint: 'Hỏi địa điểm → 어디', explain: '저기는 어디입니까?.' },
+      { type: 'fill', before: '(SBT tr.22) 그것은 ', after: '입니까? — 책입니다.', answer: '무엇', hint: 'Hỏi đồ vật → 무엇', explain: '그것은 무엇입니까? (Cái đó là cái gì?).' },
+      { type: 'fill', before: '(SBT tr.22) ', after: '은 시계입니까? — 네, 시계입니다.', answer: '이것', hint: 'Cái này → 이것', explain: '이것은 시계입니까?.' },
+      { type: 'fill', before: '(SBT tr.25) 창문', after: ' 있습니다. (이/가)', answer: '이', hint: '창문 có patchim ㄴ', explain: 'Có patchim + 이.' },
+      { type: 'fill', before: '(SBT tr.25) 가게', after: ' 있습니다. (이/가)', answer: '가', hint: '가게 không patchim', explain: 'Không patchim + 가.' },
+      { type: 'fill', before: '(SBT tr.25) 컴퓨터', after: ' 없습니다. (이/가)', answer: '가', hint: '컴퓨터 không patchim', explain: 'Không patchim + 가.' },
+      { type: 'fill', before: '(SBT tr.25) 은행', after: ' 없습니다. (이/가)', answer: '이', hint: '은행 có patchim ㅇ', explain: 'Có patchim + 이.' },
+      { type: 'fill', before: '(SBT tr.25) 의자', after: ' 없습니다. (이/가)', answer: '가', hint: '의자 không patchim', explain: 'Không patchim + 가.' }
     ],
     wbVocabMCQ: [
-      { q: 'Từ "도서관" (Đồ Thư Quán) nghĩa là gì?', options: ['Phòng học', 'Thư viện', 'Nhà vệ sinh', 'Nhà hàng'], answer: 1, explain: '도서관 = Thư viện.' },
-      { q: 'Từ nào chỉ "Cái ghế"?', options: ['책상', '의자', '공책', '칠판'], answer: 1, explain: '의자 = Cái ghế (책상 = Cái bàn).' },
-      { q: 'Phát âm chuẩn biến âm của "학교" là gì?', options: ['[학교]', '[학꾜]', '[항교]', '[하교]'], answer: 1, explain: 'Quy tắc căng hoá: ㄱ + ㄱ → ㄲ → [학꾜].' },
-      { q: 'Từ chỉ vị trí "Ở đằng kia" (xa cả 2 người) là:', options: ['여기', '거기', '저기', '어디'], answer: 2, explain: '저기 = Ở đằng kia.' }
+      { q: '(SBT tr.21) Chọn từ KHÔNG CÙNG NHÓM: 책상 · 일본 · 칠판 · 시계', options: ['책상', '일본', '칠판', '시계'], answer: 1, explain: '일본 (Nhật Bản) là tên quốc gia; 3 từ còn lại là đồ vật trong lớp học.' },
+      { q: '(SBT tr.21) Chọn từ KHÔNG CÙNG NHÓM: 주부 · 컴퓨터 · 라디오 · 텔레비전', options: ['주부', '컴퓨터', '라디오', '텔레비전'], answer: 0, explain: '주부 (nội trợ) là nghề nghiệp; 3 từ còn lại là đồ điện tử.' },
+      { q: '(SBT tr.21) Chọn từ KHÔNG CÙNG NHÓM: 교실 · 백화점 · 강의실 · 베트남', options: ['교실', '백화점', '강의실', '베트남'], answer: 3, explain: '베트남 là quốc gia; 3 từ còn lại là địa điểm/phòng ốc.' },
+      { q: '(SBT tr.21) Chọn từ KHÔNG CÙNG NHÓM: 사전 · 화장실 · 은행 · 학교', options: ['사전', '화장실', '은행', '학교'], answer: 0, explain: '사전 (từ điển) là đồ vật; 3 từ còn lại là địa điểm.' }
     ],
     wbDialogues: [
       { a: 'A: 여기가 어디예요?', bBefore: 'B: 여기는 한국어 교실', bAfter: '.', answer: '이에요', explain: '교실 có patchim ㄹ → 이에요.' },
