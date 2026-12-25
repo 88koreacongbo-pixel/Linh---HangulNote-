@@ -3,7 +3,8 @@
 
 import { store } from '../store.js';
 import { GRAMMAR_LIST, ROLEPLAY_SCENARIOS } from '../data.js';
-import { EXPANDED_TOPIK_SETS, LESSON_READING_TESTS } from '../data_extra.js';
+import { LESSON_READING_TESTS } from '../data_extra.js';
+import { FULL_TOPIK_EXAMS } from '../topik_full.js';
 import { analyzePhonetics } from '../phonetics.js';
 import { gradeSentenceAI, roleplayReplyAI, evaluateRoleplayAI, generateTopikQuestionAI, speakKorean, startKoreanRecognition } from '../ai.js';
 
@@ -42,13 +43,14 @@ let cpQuestions = null;
 let cpAnswers = {};
 let cpSubmitted = false;
 
-// State: TOPIK
-let topikKey = 'topik1_83';
+// State: TOPIK (Full 70-question TOPIK I + TOPIK II Kỳ 102)
+let topikKey = 'topik1_full70';
+let topikFilterSection = 'all'; // 'all' | 'listening' | 'reading'
 let topikAnswers = {};
 let topikSubmitted = false;
-let topikSecondsLeft = 1500;
+let topikSecondsLeft = 6000;
 let topikTimerId = null;
-let topikExtraQuestions = {}; // { [topikKey]: [] }
+let topikExtraQuestions = {};
 let topikGenLoading = false;
 
 export function renderPractice(container, ctx) {
@@ -763,9 +765,9 @@ function renderCheckpointTab(el, container, ctx) {
   });
 }
 
-// ===== 5. TOPIK I & II MOCK EXAM (EXPANDED MULTI-SET + AI GENERATOR) =====
+// ===== 5. FULL-LENGTH TOPIK I (70 CÂU) & TOPIK II KỲ 102 (OMR NAVIGATOR + 200Đ) =====
 function renderTopikTab(el, container, ctx) {
-  const baseExam = EXPANDED_TOPIK_SETS[topikKey] || EXPANDED_TOPIK_SETS.topik1_83;
+  const baseExam = FULL_TOPIK_EXAMS[topikKey] || FULL_TOPIK_EXAMS.topik1_full70;
   const extraQs = topikExtraQuestions[topikKey] || [];
   const allQuestions = [...baseExam.questions, ...extraQs];
   const mins = String(Math.floor(topikSecondsLeft / 60)).padStart(2, '0');
@@ -779,97 +781,130 @@ function renderTopikTab(el, container, ctx) {
     }, 1000);
   }
 
-  const score = topikSubmitted ? allQuestions.filter((q, i) => topikAnswers[i] === q.answer).length : 0;
-
-  const skillStats = {};
-  if (topikSubmitted) {
-    allQuestions.forEach((q, i) => {
-      if (!skillStats[q.skill]) skillStats[q.skill] = { ok: 0, total: 0 };
-      skillStats[q.skill].total += 1;
-      if (topikAnswers[i] === q.answer) skillStats[q.skill].ok += 1;
+  const visibleQuestions = allQuestions
+    .map((q, origIdx) => ({ q, origIdx }))
+    .filter(({ q }) => {
+      if (topikFilterSection === 'listening') return Boolean(q.audio);
+      if (topikFilterSection === 'reading') return !q.audio;
+      return true;
     });
-  }
+
+  const correctCount = topikSubmitted ? allQuestions.filter((q, i) => topikAnswers[i] === q.answer).length : 0;
+  const scaledScore = Math.round((correctCount / allQuestions.length) * (baseExam.maxScore || 200));
+  const topikGrade = baseExam.id === 'topik1_full70'
+    ? (scaledScore >= 140 ? '🏆 Đạt TOPIK I — Cấp 2 (≥140/200đ)' : scaledScore >= 80 ? '🎖️ Đạt TOPIK I — Cấp 1 (≥80/200đ)' : 'Cần ôn thêm để đạt Cấp 1 (≥80đ)')
+    : `Điểm quy đổi tham khảo: ${scaledScore}/${baseExam.maxScore}`;
 
   el.innerHTML = `
     <div class="hn-card p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e1ebea]">
         <div class="flex flex-wrap gap-1.5">
-          ${Object.values(EXPANDED_TOPIK_SETS).map((ex) => `
-            <button data-topik-lv="${ex.id}" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+          ${Object.values(FULL_TOPIK_EXAMS).map((ex) => `
+            <button data-topik-lv="${ex.id}" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
               topikKey === ex.id ? 'bg-[#15535e] text-white' : 'hn-btn-outline'
-            }">${ex.badge} (${ex.questions.length} câu)</button>
+            }">${ex.badge}</button>
           `).join('')}
         </div>
         <div class="flex items-center gap-2">
-          <span class="px-3 py-1 rounded-xl badge-amber text-xs font-mono font-bold">⏱ <span id="topik-clock">${mins}:${secs}</span></span>
-          <button id="topik-restart" class="hn-btn-outline px-2.5 py-1 text-xs cursor-pointer">Làm lại</button>
+          <span class="px-3 py-1.5 rounded-xl badge-amber text-xs font-mono font-bold">⏱ <span id="topik-clock">${mins}:${secs}</span></span>
+          <button id="topik-restart" class="hn-btn-outline px-2.5 py-1.5 text-xs cursor-pointer">Làm lại</button>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-extrabold text-base text-[#172b30]">${baseExam.title}</h2>
+        <div>
+          <h2 class="font-extrabold text-base text-[#172b30]">${baseExam.title}</h2>
+          <p class="text-xs text-[#607377]">Đã làm: <strong>${Object.keys(topikAnswers).length}/${allQuestions.length}</strong> câu · Bấm số câu trên phiếu OMR bên dưới để nhảy nhanh.</p>
+        </div>
         <div class="flex flex-wrap gap-1.5">
           <button id="btn-topik-gen-ai" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer ${topikGenLoading ? 'opacity-60' : ''}">
-            ${topikGenLoading ? 'Gemini đang tạo câu...' : '✨ Gemini tạo thêm câu TOPIK mới'}
+            ${topikGenLoading ? 'Gemini đang tạo câu...' : '✨ Gemini tạo thêm câu TOPIK'}
           </button>
-          <a href="https://www.topikguide.com/previous-papers/" target="_blank" rel="noopener" class="hn-btn-outline px-2.5 py-1.5 text-xs">🌐 Kho đề TOPIK gốc (PDF)</a>
+          <a href="https://onthitopik.com/tai-full-de-thi-va-dap-an-topik-102-moi-nhat-2026/" target="_blank" rel="noopener" class="hn-btn-outline px-2.5 py-1.5 text-xs">📥 Đề TOPIK 102 (onthitopik)</a>
+          <a href="https://www.topikguide.com/previous-papers/" target="_blank" rel="noopener" class="hn-btn-outline px-2.5 py-1.5 text-xs">🌐 Kho PDF TOPIK Guide</a>
+        </div>
+      </div>
+
+      <!-- Section Filter + OMR Answer Sheet Grid -->
+      <div class="p-3.5 rounded-2xl bg-[#f4f7f7] border border-[#e1ebea] space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex gap-1.5">
+            <button data-tsec="all" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${topikFilterSection === 'all' ? 'bg-[#15535e] text-white' : 'bg-white text-[#607377]'}">Tất cả (${allQuestions.length})</button>
+            <button data-tsec="listening" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${topikFilterSection === 'listening' ? 'bg-[#15535e] text-white' : 'bg-white text-[#607377]'}">🔊 Nghe (듣기)</button>
+            <button data-tsec="reading" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${topikFilterSection === 'reading' ? 'bg-[#15535e] text-white' : 'bg-white text-[#607377]'}">📖 Đọc & Viết (읽기·쓰기)</button>
+          </div>
+          <span class="text-[11px] text-[#607377]">Phiếu OMR: Xanh = Đã chọn · Đỏ = Sai</span>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          ${allQuestions.map((q, idx) => {
+            const answered = topikAnswers[idx] != null;
+            let cls = answered ? 'bg-[#15535e] text-white' : 'bg-white text-[#607377] border border-[#e1ebea]';
+            if (topikSubmitted) {
+              cls = topikAnswers[idx] === q.answer ? 'bg-[#4c6b22] text-white' : 'bg-[#a83d5d] text-white';
+            }
+            return `<a href="#tq-${idx}" class="w-7 h-7 rounded-lg text-[11px] font-bold flex items-center justify-center ${cls}">${idx + 1}</a>`;
+          }).join('')}
         </div>
       </div>
 
       ${topikSubmitted ? `
-        <div class="p-4 rounded-2xl bg-[#f4f7f7] border border-[#e1ebea] space-y-3">
-          <div class="font-extrabold text-base text-[#15535e]">Kết quả TOPIK: ${score}/${allQuestions.length} câu đúng (${Math.round((score / allQuestions.length) * 100)}%)</div>
-          <div class="space-y-2">
-            <div class="text-xs font-bold text-[#607377] uppercase">Biểu đồ điểm mạnh – điểm yếu theo kỹ năng</div>
-            ${Object.entries(skillStats).map(([sk, st]) => {
-              const p = Math.round((st.ok / st.total) * 100);
-              return `
-                <div class="space-y-1">
-                  <div class="flex justify-between text-xs font-semibold"><span>${sk}</span><span>${st.ok}/${st.total} (${p}%)</span></div>
-                  <div class="h-2 rounded-full bg-white overflow-hidden border border-[#e1ebea]">
-                    <div class="h-full ${p >= 70 ? 'bg-[#1c6b45]' : 'bg-[#b43c32]'}" style="width:${p}%"></div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
+        <div class="p-4 rounded-2xl bg-[#f7ffe0] border border-[#dce8b0] space-y-1">
+          <div class="font-extrabold text-base text-[#172b30]">Kết quả: ${correctCount}/${allQuestions.length} câu đúng · ${scaledScore}/${baseExam.maxScore} điểm</div>
+          <div class="text-sm font-bold text-[#4c6b22]">${topikGrade}</div>
         </div>
       ` : ''}
 
       <div class="space-y-3">
-        ${allQuestions.map((q, idx) => `
-          <div class="p-4 rounded-xl border border-[#e1ebea] bg-[#f9fbfb] space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold px-2 py-0.5 rounded-full badge-indigo">${q.skill}</span>
-              ${q.audioText ? `<button data-topik-audio="${q.audioText}" class="hn-btn-soft px-3 py-1 text-xs flex items-center gap-1 cursor-pointer"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Nghe đề câu ${idx + 1}</button>` : ''}
+        ${visibleQuestions.map(({ q, origIdx }) => `
+          <div id="tq-${origIdx}" class="p-4 rounded-xl border border-[#e1ebea] bg-[#f9fbfb] space-y-2.5 scroll-mt-20">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-indigo">${q.part || q.skill || 'TOPIK'}</span>
+              ${q.audio ? `
+                <div class="flex gap-1.5">
+                  <button data-topik-audio="${q.audio}|0.78" class="hn-btn-outline px-2.5 py-1 text-xs cursor-pointer">🐢 0.78x</button>
+                  <button data-topik-audio="${q.audio}|0.95" class="hn-btn-soft px-3 py-1 text-xs flex items-center gap-1 cursor-pointer">🔊 Nghe câu ${origIdx + 1}</button>
+                </div>
+              ` : ''}
             </div>
-            <div class="font-bold text-sm kr text-[#172b30]">Câu ${idx + 1}: ${q.prompt}</div>
+            <div class="font-bold text-sm kr text-[#172b30]">Câu ${origIdx + 1}: ${q.prompt}</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               ${q.options.map((opt, oi) => {
-                const picked = topikAnswers[idx] === oi;
+                const picked = topikAnswers[origIdx] === oi;
                 let cls = picked ? 'bg-[#e7f2f3] border-[#15535e] font-bold' : 'bg-white border-[#e1ebea]';
                 if (topikSubmitted) {
-                  if (oi === q.answer) cls = 'bg-[#edf7f1] border-[#1c6b45] text-[#1c6b45] font-bold';
-                  else if (picked) cls = 'bg-[#fdf0ee] border-[#b43c32] text-[#b43c32]';
+                  if (oi === q.answer) cls = 'bg-[#f7ffe0] border-[#4c6b22] text-[#4c6b22] font-bold';
+                  else if (picked) cls = 'bg-[#fde8ee] border-[#a83d5d] text-[#a83d5d]';
                 }
-                return `<button data-tpick="${idx}:${oi}" class="p-2.5 rounded-xl border text-left text-xs sm:text-sm kr cursor-pointer ${cls}">${oi + 1}. ${opt}</button>`;
+                return `<button data-tpick="${origIdx}:${oi}" class="p-2.5 rounded-xl border text-left text-xs sm:text-sm kr cursor-pointer ${cls}">${oi + 1}. ${opt}</button>`;
               }).join('')}
             </div>
-            ${topikSubmitted ? `<div class="text-xs text-[#607377] pt-1">📘 Giải thích: ${q.explain}</div>` : ''}
+            ${topikSubmitted ? `
+              <div class="text-xs text-[#607377] pt-1 space-y-0.5">
+                ${q.audio ? `<div class="kr text-[#15535e] font-semibold">Script: ${q.audio}</div>` : ''}
+                <div>📘 Giải thích: ${q.explain}</div>
+              </div>
+            ` : ''}
           </div>
         `).join('')}
       </div>
 
-      ${!topikSubmitted ? `<button id="topik-submit" class="w-full hn-btn-primary py-3 text-sm cursor-pointer">Nộp bài thi thử TOPIK (${allQuestions.length} câu) & Xem phân tích</button>` : ''}
+      ${!topikSubmitted ? `<button id="topik-submit" class="w-full hn-btn-primary py-3 text-sm cursor-pointer">Nộp bài thi thử TOPIK (${allQuestions.length} câu) & Chấm thang điểm ${baseExam.maxScore}</button>` : ''}
     </div>
   `;
 
   el.querySelectorAll('[data-topik-lv]').forEach((b) =>
     b.addEventListener('click', () => {
       topikKey = b.dataset.topikLv;
+      topikFilterSection = 'all';
       topikAnswers = {};
       topikSubmitted = false;
-      topikSecondsLeft = EXPANDED_TOPIK_SETS[topikKey].durationMinutes * 60;
+      topikSecondsLeft = FULL_TOPIK_EXAMS[topikKey].durationMinutes * 60;
+      renderPractice(container, ctx);
+    })
+  );
+  el.querySelectorAll('[data-tsec]').forEach((b) =>
+    b.addEventListener('click', () => {
+      topikFilterSection = b.dataset.tsec;
       renderPractice(container, ctx);
     })
   );
@@ -889,7 +924,10 @@ function renderTopikTab(el, container, ctx) {
     renderPractice(container, ctx);
   });
   el.querySelectorAll('[data-topik-audio]').forEach((b) =>
-    b.addEventListener('click', () => speakKorean(b.dataset.topikAudio, 0.9))
+    b.addEventListener('click', () => {
+      const [txt, rate] = b.dataset.topikAudio.split('|');
+      speakKorean(txt, Number(rate) || 0.92);
+    })
   );
   el.querySelectorAll('[data-tpick]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -913,7 +951,7 @@ function renderTopikTab(el, container, ctx) {
     allQuestions.forEach((q, i) => {
       if (topikAnswers[i] !== q.answer) {
         store.logError({
-          skill: q.skill,
+          skill: q.part || q.skill || 'TOPIK',
           prompt: q.prompt,
           userAnswer: topikAnswers[i] != null ? q.options[topikAnswers[i]] : '(Trống)',
           correctAnswer: q.options[q.answer],
