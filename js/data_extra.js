@@ -315,3 +315,93 @@ export const LESSON_READING_TESTS = {
     rewriteTargetWord: { korean: '서울역', meaning: 'ga Seoul', examples: [{ kr: '서울역에서 여기까지 10분쯤 걸립니다.', vi: 'Từ ga Seoul đến đây mất khoảng 10 phút.' }] }
   }
 };
+
+// Structured 6-Slide Textbook Content (Học liền mạch như sách giáo khoa)
+export const TEXTBOOK_SLIDES = {
+  'b1-1': {
+    warmupDialogue: [
+      { speaker: '민수', kr: '안녕하세요! 저는 민수입니다. 베트남 사람입니까?', vi: 'Xin chào! Tôi là Minsu. Bạn là người Việt Nam phải không?' },
+      { speaker: '란', kr: '네, 저는 란이에요. 베트남 사람이고 회사원이에요.', vi: 'Vâng, tôi là Lan. Tôi là người Việt Nam và là nhân viên công ty.' }
+    ],
+    vocabIds: ['v1', 'v2', 'v6'],
+    copySentences: [
+      { kr: '저는 베트남 사람이에요.', vi: 'Tôi là người Việt Nam.' },
+      { kr: '저는 매일 한국어를 공부해요.', vi: 'Mỗi ngày tôi đều học tiếng Hàn.' },
+      { kr: '제 언니는 회사원이에요.', vi: 'Chị gái tôi là nhân viên công ty.' }
+    ],
+    grammarId: 'g1',
+    workbookBlanks: [
+      { before: '저', after: ' 베트남 사람이에요. (Tiểu từ chủ đề)', answer: '는', hint: 'Không có patchim → dùng 는', explain: 'Chữ "저" không có patchim nên cộng 는.' },
+      { before: '민수 씨는 학생', after: '. (Đuôi lịch sự "là")', answer: '이에요', hint: '학생 có patchim ㅇ → 이에요', explain: 'Danh từ có patchim + 이에요.' },
+      { before: '누가 왔어요? — 제 친구', after: ' 왔어요.', answer: '가', hint: 'Nhấn mạnh chủ ngữ trả lời "Ai?"', explain: '친구 không patchim + 가.' }
+    ]
+  },
+  'b1-2': {
+    warmupDialogue: [
+      { speaker: '지훈', kr: '여기가 우리 학교 도서관이에요.', vi: 'Đây là thư viện trường của chúng tôi.' },
+      { speaker: '린', kr: '와, 도서관에 책이 정말 많아요!', vi: 'Oa, trong thư viện có nhiều sách thật đấy!' }
+    ],
+    vocabIds: ['v3', 'v4', 'v2'],
+    copySentences: [
+      { kr: '아침 8시에 학교에 가요.', vi: 'Tôi đến trường lúc 8 giờ sáng.' },
+      { kr: '오후에 도서관에서 책을 읽어요.', vi: 'Buổi chiều tôi đọc sách ở thư viện.' },
+      { kr: '도서관은 아주 조용해요.', vi: 'Thư viện rất yên tĩnh.' }
+    ],
+    grammarId: 'g2',
+    workbookBlanks: [
+      { before: '지금 학교', after: ' 있어요. (Chỉ vị trí tĩnh)', answer: '에', hint: 'Đi với 있다 dùng 에', explain: 'Địa điểm tĩnh + 에 + 있다.' },
+      { before: '도서관', after: ' 책을 읽어요. (Nơi diễn ra hành động)', answer: '에서', hint: 'Đọc sách là hành động → 에서', explain: 'Địa điểm hành động + 에서.' },
+      { before: '교실에 학생', after: ' 많아요.', answer: '이', hint: '학생 có patchim → 이', explain: 'Đi với 많다 dùng tiểu từ chủ ngữ 이/가.' }
+    ]
+  },
+  'b1-3': {
+    warmupDialogue: [
+      { speaker: '수진', kr: '점심에 어디에서 밥을 먹어요?', vi: 'Buổi trưa bạn ăn cơm ở đâu?' },
+      { speaker: '남', kr: '학교 앞 한국 식당에서 먹어요. 김치찌개가 맛있어요.', vi: 'Tôi ăn ở quán ăn Hàn trước cổng trường. Canh kim chi rất ngon.' }
+    ],
+    vocabIds: ['v5', 'v8', 'v1'],
+    copySentences: [
+      { kr: '이 한국 식당은 김치찌개가 맛있어요.', vi: 'Quán ăn Hàn này canh kim chi rất ngon.' },
+      { kr: '한국말을 정말 잘하시네요!', vi: 'Bạn nói tiếng Hàn giỏi thật đấy!' }
+    ],
+    grammarId: 'g2',
+    workbookBlanks: [
+      { before: '식당', after: ' 비빔밥을 먹어요.', answer: '에서', hint: 'Hành động ăn uống tại quán', explain: '먹다 là động từ hành động nên dùng 에서.' },
+      { before: '저는 매일 한국어', after: ' 공부해요.', answer: '를', hint: '한국어 không patchim → 를', explain: 'Tiểu từ tân ngữ không patchim + 를.' }
+    ]
+  },
+  'snu-9': {
+    warmupDialogue: [
+      { speaker: '의사', kr: '어디가 아프세요?', vi: 'Bạn bị đau ở đâu ạ?' },
+      { speaker: '유진', kr: '어제부터 목이 아프고 열이 나요. 집에서 쉬고 싶어요.', vi: 'Từ hôm qua em bị đau họng và sốt. Em muốn nghỉ ở nhà ạ.' },
+      { speaker: '의사', kr: '약을 먹고 집에서 푹 쉬세요. 찬 물은 마시지 마세요.', vi: 'Hãy uống thuốc và nghỉ thật khoẻ ở nhà. Đừng uống nước lạnh nhé.' }
+    ],
+    vocabIds: ['v17', 'v9', 'v15'],
+    copySentences: [
+      { kr: '머리가 많이 아파서 병원에 갔어요.', vi: 'Vì đau đầu quá nên tôi đã đến bệnh viện.' },
+      { kr: '약을 먹고 집에서 푹 쉬세요.', vi: 'Hãy uống thuốc và nghỉ ngơi thật khoẻ ở nhà nhé.' }
+    ],
+    grammarId: 'g3',
+    workbookBlanks: [
+      { before: '오늘은 집에서 푹 쉬', after: '. (Muốn nghỉ ngơi)', answer: '고 싶어요', hint: 'V + 고 싶어요', explain: 'Diễn tả mong muốn của bản thân dùng -고 싶어요.' },
+      { before: '약을 먹고 푹 쉬', after: '. (Lời khuyên lịch sự)', answer: '세요', hint: '쉬다 không patchim → 세요', explain: 'Câu đề nghị/khuyên lịch sự dùng -(으)세요.' },
+      { before: '차가운 물은 마시', after: '. (Đừng uống)', answer: '지 마세요', hint: 'Cấm đoán lịch sự: V + 지 마세요', explain: 'Cấu trúc "Đừng làm gì" = V + 지 마세요.' }
+    ]
+  },
+  'snu-11': {
+    warmupDialogue: [
+      { speaker: '민호', kr: '방학에 어디에 가려고 해요?', vi: 'Kỳ nghỉ bạn định đi đâu?' },
+      { speaker: '린', kr: '부산에 가려고 해요. 서울역에서 KTX를 탈 거예요.', vi: 'Mình định đi Busan. Mình sẽ đi tàu KTX từ ga Seoul.' }
+    ],
+    vocabIds: ['v18', 'v20', 'v12'],
+    copySentences: [
+      { kr: '방학에 부산에 가려고 해요.', vi: 'Kỳ nghỉ tôi dự định đi Busan.' },
+      { kr: '서울역에서 여기까지 10분쯤 걸립니다.', vi: 'Từ ga Seoul đến đây mất khoảng 10 phút.' }
+    ],
+    grammarId: 'g5',
+    workbookBlanks: [
+      { before: '서울역에서 여기', after: ' 10분쯤 걸립니다. (Từ... đến...)', answer: '까지', hint: '에서 ~ 까지 (từ đâu đến đâu)', explain: 'Cặp tiểu từ khoảng cách: A에서 B까지.' },
+      { before: 'KTX를 타면 빨리 갈 ', after: '. (Có thể đi)', answer: '수 있어요', hint: 'Nhớ khoảng trắng trước "수"', explain: '-(으)ㄹ 수 있어요 = có thể làm gì.' }
+    ]
+  }
+};

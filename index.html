@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="./styles/app.css" />
+  <link rel="stylesheet" href="./styles/app.css?v=4" />
 </head>
 <body class="min-h-screen flex flex-col lg:flex-row">
   <!-- Desktop Sidebar -->
@@ -159,6 +159,12 @@
   <!-- Toast Notification -->
   <div id="toast-root" class="fixed bottom-20 lg:bottom-6 right-4 z-[60] space-y-2 pointer-events-none"></div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()));
+      if ('caches' in window) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
+    }
+  </script>
+  <script type="module" src="./js/app.js?v=4"></script>
 </body>
 </html>

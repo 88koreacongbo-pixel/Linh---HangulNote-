@@ -1,6 +1,6 @@
-const CACHE_NAME = 'hangulnote-cache-v3';
+const CACHE_NAME = 'hangulnote-cache-v4';
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -12,11 +12,13 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first for app assets so GitHub Pages / Hosting updates appear automatically on phone & laptop!
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  // Never serve stale cache on localhost or API calls
   if (
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
     url.hostname.includes('generativelanguage.googleapis.com') ||
     url.hostname.includes('firebase') ||
     url.hostname.includes('googleapis.com')
@@ -24,6 +26,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first on GitHub Pages / production HTTPS so phone PWA auto-updates
   event.respondWith(
     fetch(event.request)
       .then((response) => {
