@@ -358,5 +358,130 @@ export const FULL_TEXTBOOK_LESSONS = {
       title: 'Văn hoá Hàn Quốc (문화) — Văn hoá quán ăn & Học bài ở Café (카공족)',
       body: 'Ở Hàn Quốc có từ "카공족" (Ka-gong-jok: hội học bài ở quán cà phê). Sinh viên và người đi làm rất thích mang laptop ra quán cà phê học tiếng hoặc làm việc vì không gian đẹp, Wi-Fi mạnh và có ổ cắm ở mọi bàn.'
     }
+  },
+
+  'b2-1': {
+    lessonTitle: 'Quyển 2 · Bài 01: 만남 (Gặp gỡ)',
+    bookRef: 'Tiếng Hàn Tổng hợp Sơ cấp 2 · tr.17–36 (Trích từ PDF Google Drive)',
+    vocab: [
+      { kr: '남편', vi: 'Chồng', hanViet: 'Nam Phiên', cat: 'Mối quan hệ' },
+      { kr: '아내', vi: 'Vợ', hanViet: '', cat: 'Mối quan hệ' },
+      { kr: '선배', vi: 'Tiền bối (người lớp trước)', hanViet: 'Tiên Bối', cat: 'Mối quan hệ' },
+      { kr: '후배', vi: 'Hậu bối (người lớp sau)', hanViet: 'Hậu Bối', cat: 'Mối quan hệ' },
+      { kr: '주인', vi: 'Chủ nhân / Chủ nhà', hanViet: 'Chủ Nhân', cat: 'Mối quan hệ' },
+      { kr: '손님', vi: 'Khách', hanViet: '', cat: 'Mối quan hệ' },
+      { kr: '상사', vi: 'Thượng cấp (cấp trên)', hanViet: 'Thượng Ty', cat: 'Mối quan hệ' },
+      { kr: '부하', vi: 'Nhân viên (cấp dưới)', hanViet: 'Bộ Hạ', cat: 'Mối quan hệ' },
+      { kr: '초대하다', vi: 'Mời', hanViet: 'Chiêu Đãi', cat: 'Thăm hỏi' },
+      { kr: '초대를 받다', vi: 'Nhận lời mời', hanViet: '', cat: 'Thăm hỏi' },
+      { kr: '방문하다', vi: 'Thăm hỏi / Đến thăm', hanViet: 'Phóng Vấn', cat: 'Thăm hỏi' },
+      { kr: '소개하다', vi: 'Giới thiệu', hanViet: 'Giới Thiệu', cat: 'Thăm hỏi' },
+      { kr: '인사하다', vi: 'Chào hỏi', hanViet: 'Nhân Sự', cat: 'Thăm hỏi' },
+      { kr: '잘 먹겠습니다', vi: 'Tôi sẽ ăn rất ngon (trước khi ăn)', hanViet: '', cat: 'Lời chào' },
+      { kr: '잘 먹었습니다', vi: 'Tôi đã ăn rất ngon (sau khi ăn)', hanViet: '', cat: 'Lời chào' },
+      { kr: '실례하겠습니다', vi: 'Xin lỗi... / Xin phép', hanViet: 'Thất Lễ', cat: 'Lời chào' },
+      { kr: '실례했습니다', vi: 'Xin lỗi đã làm phiền', hanViet: 'Thất Lễ', cat: 'Lời chào' }
+    ],
+    grammars: [
+      {
+        title: '1. N + 의 (Của)',
+        desc: 'Thể hiện sự sở hữu/phụ thuộc (nghĩa là "của"). Lưu ý rút gọn: 저의 → 제, 나의 → 내. Khi phát âm tiểu từ sở hữu 의 có thể đọc là [에].',
+        examples: [
+          { kr: '오늘은 친구의 생일입니다.', vi: 'Hôm nay là sinh nhật của bạn tôi.' },
+          { kr: '김 선생님의 가방이 책상 위에 있어요.', vi: 'Cặp của thầy Kim ở trên bàn.' },
+          { kr: '제 가족을 소개하겠습니다.', vi: 'Tôi sẽ giới thiệu gia đình tôi.' }
+        ]
+      },
+      {
+        title: '2. V/A + -(으)ㄹ 때 (Khi...)',
+        desc: 'Biểu hiện thời điểm xảy ra sự việc. Có patchim + 을 때 (먹을 때), không patchim hoặc patchim ㄹ + ㄹ 때 (아플 때, 살 때).',
+        examples: [
+          { kr: '아플 때 이 약을 드세요.', vi: 'Lúc (bạn) bị đau thì hãy uống thuốc này nhé.' },
+          { kr: '밥을 먹을 때 전화가 왔어요.', vi: 'Khi (tôi) đang ăn cơm thì điện thoại đến.' },
+          { kr: '한국에서 살 때 태권도를 배웠어요.', vi: 'Tôi đã học Taekwondo khi sống ở Hàn Quốc.' }
+        ]
+      },
+      {
+        title: '3. V + -아/어 주다 (Làm gì cho ai) · Kính ngữ: -아/어 드리다',
+        desc: 'Biểu hiện thực hiện một hành động nào đó cho người khác. Nếu người nhận hành động lớn tuổi/cấp trên thì dùng -아/어 드리다.',
+        examples: [
+          { kr: '창문을 좀 닫아 주세요.', vi: 'Xin hãy đóng cửa sổ giúp cho.' },
+          { kr: '초대해 주셔서 감사합니다.', vi: 'Xin cảm ơn vì (đã) mời.' },
+          { kr: '제가 사진을 찍어 드릴까요?', vi: 'Tôi chụp ảnh cho anh/chị nhé?' }
+        ]
+      }
+    ],
+    copySentences: [
+      { kr: '오늘은 친구의 생일입니다.', vi: 'Hôm nay là sinh nhật của bạn tôi.' },
+      { kr: '밥을 먹을 때 전화가 왔어요.', vi: 'Khi đang ăn cơm thì điện thoại đến.' },
+      { kr: '초대해 주셔서 감사합니다.', vi: 'Xin cảm ơn vì đã mời.' },
+      { kr: '제가 사진을 찍어 드릴까요?', vi: 'Tôi chụp ảnh giúp anh/chị nhé?' }
+    ],
+    speakingDialogues: [
+      {
+        title: 'Hội thoại mẫu Bài 01 (말하기) — Thăm nhà & Giới thiệu người quen',
+        lines: [
+          { speaker: '흐엉', kr: '실례하겠습니다. 초대해 주셔서 정말 감사합니다.', vi: 'Xin phép (vào nhà). Cảm ơn anh/chị rất nhiều vì đã mời.' },
+          { speaker: '준영', kr: '어서 오세요! 이쪽은 제 아내예요. 여보, 이분은 회사 후배 흐엉 씨예요.', vi: 'Mời vào! Đây là vợ tôi. Em ơi, đây là Hương — hậu bối cùng công ty anh.' },
+          { speaker: '흐엉', kr: '안녕하세요? 처음 뵙겠습니다. 음식이 정말 맛있어 보여요. 잘 먹겠습니다!', vi: 'Xin chào chị? Rất hân hạnh được gặp chị lần đầu. Đồ ăn trông ngon quá. Em xin phép ăn ngon miệng ạ!' }
+        ]
+      }
+    ],
+    listeningExercises: [
+      {
+        title: 'Nghe 1 (듣기 1): Nghe câu và chọn thời điểm xảy ra sự việc',
+        audio: '언제 태권도를 배웠어요? 한국에서 살 때 태권도를 배웠어요.',
+        scriptVi: 'Bạn đã học Taekwondo khi nào vậy? Tôi đã học Taekwondo khi sống ở Hàn Quốc.',
+        q: 'Người nói đã học Taekwondo vào lúc nào?',
+        options: ['Khi còn học tiểu học ở Việt Nam', 'Khi sống ở Hàn Quốc', 'Khi đi du lịch Nhật Bản', 'Tuần trước'],
+        answer: 1,
+        explain: '"한국에서 살 때 태권도를 배웠어요."'
+      },
+      {
+        title: 'Nghe 2 (듣기 2): Nghe hội thoại và chọn lời đề nghị giúp đỡ',
+        audio: '가방이 아주 무거워 보이네요. 제가 들어 드릴까요? 네, 감사합니다.',
+        scriptVi: 'Cái túi trông nặng quá. Để tôi xách giúp anh/chị nhé? Vâng, cảm ơn bạn.',
+        q: 'Người nói đề nghị giúp việc gì?',
+        options: ['Chụp ảnh hộ', 'Đóng cửa sổ hộ', 'Xách túi nặng hộ', 'Cho mượn cục tẩy'],
+        answer: 2,
+        explain: '"제가 들어 드릴까요?" = Để tôi xách giúp nhé?'
+      }
+    ],
+    readingPassage: {
+      kr: '토요일에 선배의 집에 초대를 받아서 방문했습니다. 한국에서는 다른 사람의 집을 방문할 때 작은 선물을 준비해서 갑니다. 선배의 아내께서 맛있는 한국 음식을 많이 만들어 주셨습니다. 밥을 먹기 전에 "잘 먹겠습니다"라고 인사했습니다.',
+      vi: 'Thứ Bảy tôi nhận được lời mời đến thăm nhà tiền bối. Ở Hàn Quốc khi đến thăm nhà người khác thường chuẩn bị một món quà nhỏ mang theo. Vợ của tiền bối đã nấu cho rất nhiều món Hàn ngon. Trước khi ăn cơm tôi đã chào "Tôi sẽ ăn thật ngon ạ".',
+      questions: [
+        { q: 'Người viết đã đến thăm nhà ai vào thứ Bảy?', options: ['Nhà cấp dưới (부하)', 'Nhà tiền bối (선배)', 'Nhà bác sĩ', 'Nhà bạn tiểu học'], answer: 1, explain: '"선배의 집에 초대를 받아서 방문했습니다."' },
+        { q: 'Trước khi ăn cơm, người viết đã nói câu gì?', options: ['실례했습니다', '잘 먹겠습니다', '잘 먹었습니다', '안녕히 가세요'], answer: 1, explain: '"밥을 먹기 전에 잘 먹겠습니다라고 인사했습니다."' }
+      ],
+      writingTask: 'Luyện viết: Viết 3 câu kể về lần bạn được mời đến nhà bạn bè/người quen (dùng 의, -(으)ㄹ 때 và -아/어 주다).'
+    },
+    workbook: [
+      { type: 'fill', before: '오늘은 친구', after: ' 생일입니다. (Của bạn)', answer: '의', hint: 'Tiểu từ sở hữu "của"', explain: '친구 + 의 = của bạn.' },
+      { type: 'fill', before: '밥을 먹', after: ' 전화가 왔어요. (Khi đang ăn)', answer: '을 때', hint: '먹다 có patchim → 을 때', explain: 'Có patchim + 을 때.' },
+      { type: 'fill', before: '아', after: ' 이 약을 드세요. (Khi bị đau - 아프다)', answer: '플 때', hint: '아프다 không patchim → 아플 때', explain: '아프 + ㄹ 때 → 아플 때.' },
+      { type: 'fill', before: '날씨가 더', after: ' 수영장에 가요. (Bất quy tắc ㅂ của 덥다)', answer: '울 때', hint: '덥다 → 더우 + ㄹ 때', explain: 'ㅂ biến thành 우 → 더울 때.' },
+      { type: 'fill', before: '창문을 좀 닫아 ', after: '. (Xin đóng giúp)', answer: '주세요', hint: '-아/어 주세요', explain: 'Nhờ vả lịch sự: 닫아 주세요.' },
+      { type: 'fill', before: '초대해 ', after: ' 감사합니다. (Cảm ơn vì đã mời)', answer: '주셔서', hint: '주다 + 시 + 어서 → 주셔서', explain: 'Cụm cảm ơn chuẩn: 초대해 주셔서 감사합니다.' }
+    ],
+    wbVocabMCQ: [
+      { q: 'Từ "선배" (Tiên Bối) đối nghĩa với từ nào?', options: ['상사', '후배', '손님', '주인'], answer: 1, explain: '선배 (tiền bối) ↔ 후배 (hậu bối).' },
+      { q: 'Câu nói sau khi ăn xong bữa cơm tại nhà người Hàn là:', options: ['잘 먹겠습니다', '잘 먹었습니다', '실례하겠습니다', '초대합니다'], answer: 1, explain: 'Trước khi ăn: 잘 먹겠습니다 · Sau khi ăn xong: 잘 먹었습니다.' },
+      { q: 'Từ "상사" nghĩa là gì?', options: ['Khách hàng', 'Cấp trên (thượng cấp)', 'Cấp dưới', 'Chủ nhà'], answer: 1, explain: '상사 = cấp trên ↔ 부하 = cấp dưới.' },
+      { q: 'Động từ "방문하다" nghĩa là gì?', options: ['Mời', 'Giới thiệu', 'Đến thăm / Thăm hỏi', 'Chào hỏi'], answer: 2, explain: '방문하다 (Phóng Vấn) = đến thăm.' }
+    ],
+    wbDialogues: [
+      { a: 'A: 제가 사진을 찍어 드릴까요?', bBefore: 'B: 네, ', bAfter: '. (Vâng, nhờ anh chụp hộ)', answer: '부탁합니다', explain: 'Đáp lại lời đề nghị giúp đỡ: 네, 부탁합니다.' },
+      { a: 'A: 지우개 좀 빌려 주시겠어요?', bBefore: 'B: 네, 여기 ', bAfter: '. (Vâng, đây ạ)', answer: '있어요', explain: 'Khi đưa đồ cho ai: 네, 여기 있어요.' }
+    ],
+    wbTranslate: [
+      { vi: 'Hôm nay là sinh nhật của bạn tôi.', answer: '오늘은 친구의 생일입니다.' },
+      { vi: 'Xin hãy đóng cửa sổ giúp cho.', answer: '창문을 좀 닫아 주세요.' },
+      { vi: 'Cảm ơn vì đã mời.', answer: '초대해 주셔서 감사합니다.' }
+    ],
+    culture: {
+      title: 'Văn hoá Hàn Quốc (문화) — Phép tắc thăm viếng nhà người Hàn (한국의 방문 예절)',
+      body: 'Khi được mời đến nhà người Hàn Quốc (đặc biệt là tân gia 집들이), bạn nên mang theo một món quà nhỏ như trái cây, bánh ngọt, cà phê hoặc giấy vệ sinh/bột giặt (mang ý nghĩa chúc mọi việc suôn sẻ, nở rộ). Khi vào nhà nhớ cởi giày xếp gọn gàng hướng mũi ra ngoài, nói "실례하겠습니다" khi bước vào và "잘 먹었습니다" sau bữa ăn.'
+    }
   }
 };
