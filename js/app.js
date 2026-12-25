@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { SRS_RATINGS } from './srs.js';
 import { lookupAndEnrichWord, askTutorAI, hasGeminiKey, speakKorean, testGeminiConnection } from './ai.js';
 import { initCloudSync, signInWithGoogle, signOutGoogle, getCloudUser, onCloudAuthChange, forceSyncNow } from './cloud.js';
+import { initKoreanKeyboard, toggleKoreanKeyboard } from './korean_keyboard.js';
 import { analyzePhonetics } from './phonetics.js';
 import { renderCurriculum } from './views/curriculum.js';
 import { renderVocab } from './views/vocab.js';
@@ -178,6 +179,7 @@ function renderCurrentView() {
     openLookupPopup,
     openSRSModal,
     openTutorWithPrompt,
+    toggleKoreanKeyboard,
     showToast,
     params: viewParams
   };
@@ -648,6 +650,7 @@ function initGlobalEvents() {
   document.getElementById('btn-open-srs-top').addEventListener('click', openSRSModal);
   document.getElementById('btn-open-tutor').addEventListener('click', () => openTutorWithPrompt());
   document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+  document.getElementById('btn-toggle-kb')?.addEventListener('click', () => toggleKoreanKeyboard());
   document.getElementById('btn-header-google')?.addEventListener('click', async () => {
     if (getCloudUser()) {
       openSettingsModal();
@@ -693,6 +696,7 @@ function initGlobalEvents() {
 
 // Boot
 initGlobalEvents();
+initKoreanKeyboard();
 initCloudSync();
 onCloudAuthChange(() => {
   renderNav();

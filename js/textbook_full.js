@@ -119,6 +119,22 @@ export const FULL_TEXTBOOK_LESSONS = {
       { type: 'fill', before: '제 친구는 의사', after: '. (Đuôi lịch sự -이에요/예요)', answer: '예요', hint: '의사 không patchim', explain: 'Không patchim + 예요.' },
       { type: 'fill', before: '만나서 ', after: '. (Rất vui được gặp bạn)', answer: '반갑습니다', hint: 'Cụm chào hỏi quen thuộc', explain: '만나서 반갑습니다 [만나서 반갑씀니다].' }
     ],
+    wbVocabMCQ: [
+      { q: 'Từ nào có nghĩa là "Nhân viên ngân hàng"?', options: ['회사원', '은행원', '선생님', '의사'], answer: 1, explain: '은행 (ngân hàng) + 원 (viên) = 은행원.' },
+      { q: 'Từ nào là tên nước "Nhật Bản"?', options: ['한국', '중국', '일본', '미국'], answer: 2, explain: '일본 = Nhật Bản.' },
+      { q: 'Cụm "만나서 반갑습니다" dùng khi nào?', options: ['Khi chào tạm biệt', 'Khi gặp mặt lần đầu (Rất vui được gặp)', 'Khi xin lỗi', 'Khi hỏi giá tiền'], answer: 1, explain: '만나서 반갑습니다 = Rất vui được gặp bạn.' },
+      { q: 'Từ gốc Hán-Việt "Học Sinh" là từ nào?', options: ['선생님', '학생', '회사원', '의사'], answer: 1, explain: '학 (Học) + 생 (Sinh) = 학생.' }
+    ],
+    wbDialogues: [
+      { a: 'A: 안녕하세요? 민수 씨는 학생입니까?', bBefore: 'B: 네, 저는 대학교 학생', bAfter: '.', answer: '입니다', explain: 'Trả lời trang trọng cho 입니까? dùng 입니다.' },
+      { a: 'A: 린 씨는 어느 나라 사람이에요?', bBefore: 'B: 저는 베트남 사람', bAfter: '.', answer: '이에요', explain: '사람 có patchim ㅁ → 이에요.' },
+      { a: 'A: 유진 씨는 선생님이에요?', bBefore: 'B: 아니요, 저는 선생님이 아니에요. 회사원', bAfter: '.', answer: '이에요', explain: '회사원 có patchim ㄴ → 이에요.' }
+    ],
+    wbTranslate: [
+      { vi: 'Tôi là người Việt Nam. (Đuôi -입니다)', answer: '저는 베트남 사람입니다.' },
+      { vi: 'Tôi là học sinh. (Đuôi -이에요)', answer: '저는 학생이에요.' },
+      { vi: 'Rất vui được gặp bạn.', answer: '만나서 반갑습니다.' }
+    ],
     culture: {
       title: 'Văn hoá Hàn Quốc (문화) — Nghi thức chào hỏi & Cúi đầu (인사 예절)',
       body: 'Người Hàn Quốc rất coi trọng lễ nghi chào hỏi. Khi gặp người lớn tuổi, cấp trên hoặc gặp lần đầu, họ thường cúi đầu góc 30–45 độ và nói "안녕하세요?" hoặc "처음 뵙겠습니다". Khi trao danh thiếp hoặc bắt tay với người lớn tuổi, luôn dùng hai tay (hoặc tay trái đỡ khuỷu tay phải) để thể hiện sự tôn trọng.'
@@ -221,9 +237,126 @@ export const FULL_TEXTBOOK_LESSONS = {
       { type: 'fill', before: '책상 위', after: ' 컴퓨터가 있어요.', answer: '에', hint: 'Trên bàn', explain: 'Vị trí "trên bàn" = 책상 위에.' },
       { type: 'fill', before: '화장실이 어디에 ', after: '? (Đuôi lịch sự)', answer: '있어요', hint: '있다 → 있어요', explain: 'Chia đuôi lịch sự của 있다 là 있어요.' }
     ],
+    wbVocabMCQ: [
+      { q: 'Từ "도서관" (Đồ Thư Quán) nghĩa là gì?', options: ['Phòng học', 'Thư viện', 'Nhà vệ sinh', 'Nhà hàng'], answer: 1, explain: '도서관 = Thư viện.' },
+      { q: 'Từ nào chỉ "Cái ghế"?', options: ['책상', '의자', '공책', '칠판'], answer: 1, explain: '의자 = Cái ghế (책상 = Cái bàn).' },
+      { q: 'Phát âm chuẩn biến âm của "학교" là gì?', options: ['[학교]', '[학꾜]', '[항교]', '[하교]'], answer: 1, explain: 'Quy tắc căng hoá: ㄱ + ㄱ → ㄲ → [학꾜].' },
+      { q: 'Từ chỉ vị trí "Ở đằng kia" (xa cả 2 người) là:', options: ['여기', '거기', '저기', '어디'], answer: 2, explain: '저기 = Ở đằng kia.' }
+    ],
+    wbDialogues: [
+      { a: 'A: 여기가 어디예요?', bBefore: 'B: 여기는 한국어 교실', bAfter: '.', answer: '이에요', explain: '교실 có patchim ㄹ → 이에요.' },
+      { a: 'A: 교실에 컴퓨터가 있어요?', bBefore: 'B: 네, 컴퓨터', bAfter: ' 있어요.', answer: '가', explain: '컴퓨터 không patchim → 가.' }
+    ],
+    wbTranslate: [
+      { vi: 'Đây là thư viện.', answer: '여기는 도서관이에요.' },
+      { vi: 'Trong lớp học có bàn học.', answer: '교실에 책상이 있어요.' },
+      { vi: 'Nhà vệ sinh ở đâu ạ?', answer: '화장실이 어디에 있어요?' }
+    ],
     culture: {
       title: 'Văn hoá Hàn Quốc (문화) — Đời sống sinh viên đại học Hàn Quốc (캠퍼스 생활)',
       body: 'Khuôn viên các trường đại học Hàn Quốc (như SNU, Yonsei, Korea Univ) rất rộng, tích hợp đủ thư viện mở cửa 24h mùa thi, căn tin giá rẻ (학식), quán cà phê và cửa hàng tiện lợi ngay trong trường. Mùa thu và mùa xuân còn có lễ hội đại học (대학교 축제) rất sôi động!'
+    }
+  },
+
+  'b1-3': {
+    lessonTitle: 'Bài 3: Sinh hoạt hằng ngày (일상생활)',
+    bookRef: 'Tiếng Hàn Tổng hợp 1 · Bài 3 + Sách bài tập Workbook',
+    vocab: [
+      { kr: '가다', vi: 'Đi', hanViet: '', cat: 'Động từ' },
+      { kr: '오다', vi: 'Đến', hanViet: '', cat: 'Động từ' },
+      { kr: '먹다', vi: 'Ăn', hanViet: '', cat: 'Động từ' },
+      { kr: '마시다', vi: 'Uống', hanViet: '', cat: 'Động từ' },
+      { kr: '공부하다', vi: 'Học bài', hanViet: 'Công Phu', cat: 'Động từ' },
+      { kr: '일하다', vi: 'Làm việc', hanViet: '', cat: 'Động từ' },
+      { kr: '읽다', vi: 'Đọc', hanViet: '', cat: 'Động từ' },
+      { kr: '보다', vi: 'Xem / Nhìn', hanViet: '', cat: 'Động từ' },
+      { kr: '만나다', vi: 'Gặp gỡ', hanViet: '', cat: 'Động từ' },
+      { kr: '운동하다', vi: 'Tập thể dục', hanViet: 'Vận Động', cat: 'Động từ' }
+    ],
+    grammars: [
+      {
+        title: '1. V + -습니다 / -ㅂ니다 (Đuôi động từ trang trọng)',
+        desc: 'Gốc động từ có patchim + 습니다 (먹습니다), không patchim + ㅂ니다 (갑니다).',
+        examples: [
+          { kr: '저는 학교에 갑니다.', vi: 'Tôi đi đến trường.' },
+          { kr: '식당에서 밥을 먹습니다.', vi: 'Tôi ăn cơm ở nhà hàng.' }
+        ]
+      },
+      {
+        title: '2. N + 을/를 (Tiểu từ tân ngữ)',
+        desc: 'Gắn sau danh từ chịu tác động của động từ. Có patchim + 을 (책을), không patchim + 를 (커피를).',
+        examples: [
+          { kr: '도서관에서 책을 읽어요.', vi: 'Tôi đọc sách ở thư viện.' },
+          { kr: '카페에서 커피를 마셔요.', vi: 'Tôi uống cà phê ở quán.' }
+        ]
+      },
+      {
+        title: '3. Địa điểm + 에서 (Tại nơi diễn ra hành động)',
+        desc: 'Khác với 에 (vị trí tĩnh), 에서 dùng với mọi động từ hành động (ăn, học, gặp, làm việc...).',
+        examples: [
+          { kr: '집에서 한국어를 공부해요.', vi: 'Tôi học tiếng Hàn ở nhà.' },
+          { kr: '공원에서 운동해요.', vi: 'Tôi tập thể dục ở công viên.' }
+        ]
+      }
+    ],
+    copySentences: [
+      { kr: '저는 매일 도서관에서 한국어를 공부해요.', vi: 'Mỗi ngày tôi học tiếng Hàn ở thư viện.' },
+      { kr: '카페에서 친구를 만나고 커피를 마셔요.', vi: 'Tôi gặp bạn và uống cà phê ở quán cà phê.' },
+      { kr: '저녁에 공원에서 운동합니다.', vi: 'Buổi tối tôi tập thể dục ở công viên.' }
+    ],
+    speakingDialogues: [
+      {
+        title: 'Hội thoại 1 (말하기 1) — Hỏi lịch sinh hoạt hôm nay',
+        lines: [
+          { speaker: '수진', kr: '남 씨, 오늘 오후에 뭐 해요?', vi: 'Nam ơi, chiều nay bạn làm gì thế?' },
+          { speaker: '남', kr: '도서관에서 한국어를 공부해요. 수진 씨는요?', vi: 'Mình học tiếng Hàn ở thư viện. Còn Sujin?' },
+          { speaker: '수진', kr: '저는 친구를 만나서 영화를 봐요.', vi: 'Mình gặp bạn rồi đi xem phim.' }
+        ]
+      }
+    ],
+    listeningExercises: [
+      {
+        title: 'Nghe 1 (듣기 1): Nghe và chọn việc bạn Minh (민 씨) làm vào buổi chiều',
+        audio: '저는 오전에 학교에서 수업을 들어요. 오후에는 도서관에서 책을 읽고 운동해요.',
+        scriptVi: 'Buổi sáng tôi nghe giảng ở trường. Buổi chiều tôi đọc sách ở thư viện và tập thể dục.',
+        q: 'Buổi chiều bạn Minh làm gì?',
+        options: ['Đọc sách ở thư viện và tập thể dục', 'Đi xem phim', 'Ngủ ở nhà', 'Đi mua sắm'],
+        answer: 0,
+        explain: '"오후에는 도서관에서 책을 읽고 운동해요."'
+      }
+    ],
+    readingPassage: {
+      kr: '저는 매일 아침 7시에 일어납니다. 아침에 집에서 빵을 먹고 우유를 마십니다. 오전에는 회사에서 일합니다. 저녁에는 한국어 학원에서 한국어를 공부합니다. 주말에는 친구와 같이 영화를 봅니다.',
+      vi: 'Mỗi sáng tôi thức dậy lúc 7 giờ. Buổi sáng tôi ăn bánh mì và uống sữa ở nhà. Buổi sáng tôi làm việc ở công ty. Buổi tối tôi học tiếng Hàn ở trung tâm. Cuối tuần tôi xem phim cùng bạn.',
+      questions: [
+        { q: 'Buổi tối người viết làm gì?', options: ['Làm việc ở công ty', 'Học tiếng Hàn ở trung tâm', 'Xem phim cùng bạn', 'Ăn bánh mì'], answer: 1, explain: '"저녁에는 한국어 학원에서 한국어를 공부합니다."' }
+      ],
+      writingTask: 'Luyện viết: Hãy viết 3–4 câu kể lại lịch sinh hoạt một ngày của bạn (dùng 에서 và 을/를).'
+    },
+    workbook: [
+      { type: 'fill', before: '저는 책', after: ' 읽습니다.', answer: '을', hint: '책 có patchim ㄱ → 을', explain: 'Tân ngữ có patchim + 을.' },
+      { type: 'fill', before: '카페에서 커피', after: ' 마셔요.', answer: '를', hint: '커피 không patchim → 를', explain: 'Tân ngữ không patchim + 를.' },
+      { type: 'fill', before: '도서관', after: ' 한국어를 공부해요.', answer: '에서', hint: 'Nơi diễn ra hành động học', explain: 'Hành động 공부하다 đi với 에서.' },
+      { type: 'fill', before: '식당에서 밥을 먹', after: '. (Đuôi trang trọng)', answer: '습니다', hint: '먹다 có patchim → 습니다', explain: 'Có patchim + 습니다.' },
+      { type: 'fill', before: '오후에 친구를 만나', after: '. (Đuôi lịch sự)', answer: '요', hint: '만나다 → 만나요', explain: 'Chia đuôi -아요 của 만나다 là 만나요.' },
+      { type: 'fill', before: '집에서 영화를 ', after: '. (Đuôi lịch sự của 보다)', answer: '봐요', hint: '보 + 아요 → 봐요', explain: 'ㅗ + ㅏ rút gọn thành ㅘ → 봐요.' }
+    ],
+    wbVocabMCQ: [
+      { q: 'Động từ "마시다" nghĩa là gì?', options: ['Ăn', 'Uống', 'Đọc', 'Gặp'], answer: 1, explain: '마시다 = Uống.' },
+      { q: 'Động từ "운동하다" có âm Hán-Việt là:', options: ['Công Phu', 'Vận Động', 'Học Tập', 'Sinh Hoạt'], answer: 1, explain: '운동 = Vận Động (tập thể dục).' },
+      { q: 'Chọn động từ đi đúng với "영화를 ___":', options: ['먹어요', '봐요', '마셔요', '읽어요'], answer: 1, explain: '영화를 보다 = Xem phim.' }
+    ],
+    wbDialogues: [
+      { a: 'A: 어디에서 밥을 먹어요?', bBefore: 'B: 한국 식당', bAfter: ' 먹어요.', answer: '에서', explain: 'Nơi diễn ra hành động ăn → 에서.' },
+      { a: 'A: 지금 뭐 해요?', bBefore: 'B: 한국어를 공부', bAfter: '.', answer: '해요', explain: '공부하다 → 공부해요.' }
+    ],
+    wbTranslate: [
+      { vi: 'Tôi uống cà phê ở quán cà phê.', answer: '카페에서 커피를 마셔요.' },
+      { vi: 'Tôi đọc sách ở thư viện.', answer: '도서관에서 책을 읽어요.' }
+    ],
+    culture: {
+      title: 'Văn hoá Hàn Quốc (문화) — Văn hoá quán ăn & Học bài ở Café (카공족)',
+      body: 'Ở Hàn Quốc có từ "카공족" (Ka-gong-jok: hội học bài ở quán cà phê). Sinh viên và người đi làm rất thích mang laptop ra quán cà phê học tiếng hoặc làm việc vì không gian đẹp, Wi-Fi mạnh và có ổ cắm ở mọi bàn.'
     }
   }
 };

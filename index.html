@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="./styles/app.css?v=5" />
+  <link rel="stylesheet" href="./styles/app.css?v=6" />
 </head>
 <body class="min-h-screen flex flex-col lg:flex-row">
   <!-- Desktop Sidebar -->
@@ -66,6 +66,11 @@
         <button id="btn-open-srs-top" class="lg:hidden hn-btn-soft px-2.5 py-1.5 text-xs flex items-center gap-1 cursor-pointer">
           <i data-lucide="layers" class="w-3.5 h-3.5"></i>
           <span id="srs-count-top" class="font-bold">0</span>
+        </button>
+
+        <button id="btn-toggle-kb" class="hn-btn-soft px-2.5 py-1.5 text-xs flex items-center gap-1 cursor-pointer" title="Mở bàn phím tiếng Hàn Online (có chữ Hàn + âm tiếng Việt)">
+          <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Bàn phím Hàn</span>
         </button>
 
         <button id="btn-header-google" class="hn-btn-outline px-2.5 py-1.5 text-xs hidden sm:flex items-center gap-1.5 cursor-pointer" title="Đăng nhập Google & Đồng bộ Cloud">
@@ -165,6 +170,6 @@
       if ('caches' in window) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
     }
   </script>
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=6"></script>
 </body>
 </html>

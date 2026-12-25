@@ -1,0 +1,279 @@
+// HangulNote — Virtual 2-Set Korean Keyboard (Bàn phím tiếng Hàn Online)
+// Displays Hangul Jamo + Vietnamese phonetic guide + QWERTY key, with real Hangul syllable composition!
+
+const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+const JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+const COMPOUND_VOWELS = {
+  'ㅗㅏ': 'ㅘ', 'ㅗㅐ': 'ㅙ', 'ㅗㅣ': 'ㅚ',
+  'ㅜㅓ': 'ㅝ', 'ㅜㅔ': 'ㅞ', 'ㅜㅣ': 'ㅟ',
+  'ㅡㅣ': 'ㅢ'
+};
+
+const COMPOUND_JONG = {
+  'ㄱㅅ': 'ㄳ', 'ㄴㅈ': 'ㄵ', 'ㄴㅎ': 'ㄶ',
+  'ㄹㄱ': 'ㄺ', 'ㄹㅁ': 'ㄻ', 'ㄹㅂ': 'ㄼ', 'ㄹㅅ': 'ㄽ', 'ㄹㅌ': 'ㄾ', 'ㄹㅍ': 'ㄿ', 'ㄹㅎ': 'ㅀ',
+  'ㅂㅅ': 'ㅄ'
+};
+
+const SPLIT_JONG = Object.fromEntries(Object.entries(COMPOUND_JONG).map(([k, v]) => [v, [k[0], k[1]]]));
+
+const KEY_ROWS = [
+  [
+    { q: 'Q', kr: 'ㅂ', shift: 'ㅃ', vi: 'b/p', shiftVi: 'pp' },
+    { q: 'W', kr: 'ㅈ', shift: 'ㅉ', vi: 'ch/j', shiftVi: 'tch' },
+    { q: 'E', kr: 'ㄷ', shift: 'ㄸ', vi: 't/đ', shiftVi: 'tt' },
+    { q: 'R', kr: 'ㄱ', shift: 'ㄲ', vi: 'k/g', shiftVi: 'kk' },
+    { q: 'T', kr: 'ㅅ', shift: 'ㅆ', vi: 's/x', shiftVi: 'ss' },
+    { q: 'Y', kr: 'ㅛ', shift: 'ㅛ', vi: 'yô', shiftVi: 'yô' },
+    { q: 'U', kr: 'ㅕ', shift: 'ㅕ', vi: 'yơ', shiftVi: 'yơ' },
+    { q: 'I', kr: 'ㅑ', shift: 'ㅑ', vi: 'ya', shiftVi: 'ya' },
+    { q: 'O', kr: 'ㅐ', shift: 'ㅒ', vi: 'e', shiftVi: 'ye' },
+    { q: 'P', kr: 'ㅔ', shift: 'ㅖ', vi: 'ê', shiftVi: 'yê' }
+  ],
+  [
+    { q: 'A', kr: 'ㅁ', shift: 'ㅁ', vi: 'm', shiftVi: 'm' },
+    { q: 'S', kr: 'ㄴ', shift: 'ㄴ', vi: 'n', shiftVi: 'n' },
+    { q: 'D', kr: 'ㅇ', shift: 'ㅇ', vi: 'ng/-', shiftVi: 'ng/-' },
+    { q: 'F', kr: 'ㄹ', shift: 'ㄹ', vi: 'r/l', shiftVi: 'r/l' },
+    { q: 'G', kr: 'ㅎ', shift: 'ㅎ', vi: 'h', shiftVi: 'h' },
+    { q: 'H', kr: 'ㅗ', shift: 'ㅗ', vi: 'ô', shiftVi: 'ô' },
+    { q: 'J', kr: 'ㅓ', shift: 'ㅓ', vi: 'ơ', shiftVi: 'ơ' },
+    { q: 'K', kr: 'ㅏ', shift: 'ㅏ', vi: 'a', shiftVi: 'a' },
+    { q: 'L', kr: 'ㅣ', shift: 'ㅣ', vi: 'i', shiftVi: 'i' }
+  ],
+  [
+    { q: 'Z', kr: 'ㅋ', shift: 'ㅋ', vi: 'kh', shiftVi: 'kh' },
+    { q: 'X', kr: 'ㅌ', shift: 'ㅌ', vi: 'th', shiftVi: 'th' },
+    { q: 'C', kr: 'ㅊ', shift: 'ㅊ', vi: 'ch bật', shiftVi: 'ch bật' },
+    { q: 'V', kr: 'ㅍ', shift: 'ㅍ', vi: 'ph', shiftVi: 'ph' },
+    { q: 'B', kr: 'ㅠ', shift: 'ㅠ', vi: 'yu', shiftVi: 'yu' },
+    { q: 'N', kr: 'ㅜ', shift: 'ㅜ', vi: 'u', shiftVi: 'u' },
+    { q: 'M', kr: 'ㅡ', shift: 'ㅡ', vi: 'ư', shiftVi: 'ư' }
+  ]
+];
+
+function isVowel(j) { return JUNG.includes(j); }
+function isConsonant(j) { return CHO.includes(j); }
+
+function composeSyllable(cho, jung, jong = '') {
+  const ci = CHO.indexOf(cho);
+  const ji = JUNG.indexOf(jung);
+  const fi = JONG.indexOf(jong);
+  if (ci < 0 || ji < 0 || fi < 0) return '';
+  return String.fromCharCode(0xAC00 + (ci * 21 + ji) * 28 + fi);
+}
+
+function decomposeSyllable(ch) {
+  const code = ch.charCodeAt(0);
+  if (code < 0xAC00 || code > 0xD7A3) return null;
+  const idx = code - 0xAC00;
+  return {
+    cho: CHO[Math.floor(idx / 588)],
+    jung: JUNG[Math.floor((idx % 588) / 28)],
+    jong: JONG[idx % 28]
+  };
+}
+
+// Append a Hangul Jamo to existing string with real 2-set composition
+export function appendHangulJamo(text, jamo) {
+  if (!text) return jamo;
+  const last = text[text.length - 1];
+  const prefix = text.slice(0, -1);
+
+  // Case 1: Last char is standalone consonant + new jamo is vowel -> compose syllable
+  if (isConsonant(last) && isVowel(jamo)) {
+    return prefix + composeSyllable(last, jamo, '');
+  }
+
+  // Case 2: Last char is composed Hangul syllable
+  const dec = decomposeSyllable(last);
+  if (dec) {
+    // 2a. No batchim yet
+    if (!dec.jong) {
+      if (isVowel(jamo) && COMPOUND_VOWELS[dec.jung + jamo]) {
+        return prefix + composeSyllable(dec.cho, COMPOUND_VOWELS[dec.jung + jamo], '');
+      }
+      if (isConsonant(jamo) && JONG.includes(jamo)) {
+        return prefix + composeSyllable(dec.cho, dec.jung, jamo);
+      }
+      return text + jamo;
+    }
+    // 2b. Has batchim
+    if (isVowel(jamo)) {
+      if (SPLIT_JONG[dec.jong]) {
+        const [stay, move] = SPLIT_JONG[dec.jong];
+        return prefix + composeSyllable(dec.cho, dec.jung, stay) + composeSyllable(move, jamo, '');
+      }
+      if (CHO.includes(dec.jong)) {
+        return prefix + composeSyllable(dec.cho, dec.jung, '') + composeSyllable(dec.jong, jamo, '');
+      }
+      return text + jamo;
+    }
+    if (isConsonant(jamo) && COMPOUND_JONG[dec.jong + jamo]) {
+      return prefix + composeSyllable(dec.cho, dec.jung, COMPOUND_JONG[dec.jong + jamo]);
+    }
+    return text + jamo;
+  }
+
+  // Case 3: Standalone vowel + vowel -> compound vowel
+  if (isVowel(last) && isVowel(jamo) && COMPOUND_VOWELS[last + jamo]) {
+    return prefix + COMPOUND_VOWELS[last + jamo];
+  }
+
+  return text + jamo;
+}
+
+export function backspaceHangul(text) {
+  if (!text) return '';
+  const last = text[text.length - 1];
+  const prefix = text.slice(0, -1);
+  const dec = decomposeSyllable(last);
+  if (!dec) return prefix;
+
+  if (dec.jong) {
+    if (SPLIT_JONG[dec.jong]) {
+      return prefix + composeSyllable(dec.cho, dec.jung, SPLIT_JONG[dec.jong][0]);
+    }
+    return prefix + composeSyllable(dec.cho, dec.jung, '');
+  }
+  return prefix + dec.cho;
+}
+
+// ===== VIRTUAL KEYBOARD FLOATING UI =====
+let activeTargetInput = null;
+let shiftOn = false;
+let kbVisible = false;
+
+export function initKoreanKeyboard() {
+  // Track last focused text input or textarea across the whole app
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (
+      (el.tagName === 'INPUT' && (!el.type || ['text', 'search'].includes(el.type))) ||
+      el.tagName === 'TEXTAREA'
+    ) {
+      activeTargetInput = el;
+    }
+  });
+
+  if (!document.getElementById('kr-keyboard-dock')) {
+    const dock = document.createElement('div');
+    dock.id = 'kr-keyboard-dock';
+    dock.className = 'hidden fixed bottom-0 inset-x-0 z-50 bg-white/98 backdrop-blur border-t-2 border-[#fcb7c7] shadow-2xl px-2 sm:px-4 py-2.5';
+    document.body.appendChild(dock);
+  }
+}
+
+export function toggleKoreanKeyboard(forceState = null) {
+  kbVisible = forceState !== null ? forceState : !kbVisible;
+  const dock = document.getElementById('kr-keyboard-dock');
+  if (!dock) return;
+  if (kbVisible) {
+    dock.classList.remove('hidden');
+    renderKeyboardUI();
+  } else {
+    dock.classList.add('hidden');
+  }
+}
+
+function getTargetOrFallback() {
+  if (activeTargetInput && document.body.contains(activeTargetInput)) return activeTargetInput;
+  const firstVisible = document.querySelector('#app-main input[type="text"], #app-main textarea, #tutor-input');
+  if (firstVisible) {
+    activeTargetInput = firstVisible;
+    return firstVisible;
+  }
+  return document.getElementById('kb-scratch-input');
+}
+
+function applyToTarget(transformFn) {
+  const target = getTargetOrFallback();
+  if (!target) return;
+  const start = target.selectionStart ?? target.value.length;
+  const end = target.selectionEnd ?? target.value.length;
+  const before = target.value.slice(0, start);
+  const after = target.value.slice(end);
+  const nextBefore = transformFn(before);
+  target.value = nextBefore + after;
+  const caret = nextBefore.length;
+  target.focus();
+  try { target.setSelectionRange(caret, caret); } catch {}
+  target.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function renderKeyboardUI() {
+  const dock = document.getElementById('kr-keyboard-dock');
+  if (!dock) return;
+
+  dock.innerHTML = `
+    <div class="max-w-3xl mx-auto space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-extrabold text-[#ca6180]">⌨️ Bàn phím tiếng Hàn Online</span>
+          <span class="text-[11px] text-[#6e5a63] hidden sm:inline">(Gồm chữ Hàn + phiên âm tiếng Việt — tự ghép âm tiết)</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="kb-scratch-input" type="text" placeholder="Ô gõ thử tiếng Hàn..." class="px-2.5 py-1 text-xs kr border border-[#f0d7df] rounded-lg w-40 sm:w-52 bg-[#fdfbf7]" />
+          <button id="kb-close-btn" class="hn-btn-outline px-2.5 py-1 text-xs cursor-pointer">Đóng ✕</button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 select-none">
+        ${KEY_ROWS.map((row, ri) => `
+          <div class="flex justify-center gap-1">
+            ${ri === 2 ? `<button data-kb-act="shift" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${shiftOn ? 'bg-[#ca6180] text-white border-[#ca6180]' : 'bg-[#fdebf0] text-[#ca6180] border-[#fcb7c7]'}">⇧ Shift</button>` : ''}
+            ${row.map((k) => {
+              const ch = shiftOn ? k.shift : k.kr;
+              const vi = shiftOn ? k.shiftVi : k.vi;
+              const isV = isVowel(ch);
+              return `
+                <button data-kb-jamo="${ch}" class="flex-1 max-w-[66px] min-w-[30px] py-1 px-0.5 rounded-xl border transition active:scale-95 cursor-pointer flex flex-col items-center justify-center leading-tight ${
+                  isV ? 'bg-[#e9f6f8] border-[#9ed3dc] hover:bg-[#d7eff3]' : 'bg-white border-[#f0d7df] hover:bg-[#fdebf0]'
+                }">
+                  <span class="text-[9px] text-[#6e5a63] font-mono self-start pl-1 hidden sm:block">${k.q}</span>
+                  <span class="text-sm sm:text-base font-extrabold kr text-[#2b1d23]">${ch}</span>
+                  <span class="text-[9px] sm:text-[10px] font-semibold ${isV ? 'text-[#276874]' : 'text-[#ca6180]'}">${vi}</span>
+                </button>
+              `;
+            }).join('')}
+            ${ri === 2 ? `<button data-kb-act="bksp" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#fde8ee] text-[#a83d5d] border border-[#fcb7c7] cursor-pointer">⌫ Xoá</button>` : ''}
+          </div>
+        `).join('')}
+
+        <div class="flex justify-center gap-1.5 pt-0.5">
+          <button data-kb-char="." class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-[#f0d7df] cursor-pointer">.</button>
+          <button data-kb-char="?" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-[#f0d7df] cursor-pointer">?</button>
+          <button data-kb-char="," class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-[#f0d7df] cursor-pointer">,</button>
+          <button data-kb-char=" " class="flex-1 max-w-xs py-1.5 rounded-xl text-xs font-bold bg-[#f7ffe0] text-[#4c6b22] border border-[#dce8b0] cursor-pointer">Khoảng trắng (띄어쓰기)</button>
+          <button data-kb-char="!" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-[#f0d7df] cursor-pointer">!</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  dock.querySelector('#kb-close-btn')?.addEventListener('click', () => toggleKoreanKeyboard(false));
+  dock.querySelectorAll('[data-kb-jamo]').forEach((b) =>
+    b.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      applyToTarget((before) => appendHangulJamo(before, b.dataset.kbJamo));
+      if (shiftOn) { shiftOn = false; renderKeyboardUI(); }
+    })
+  );
+  dock.querySelectorAll('[data-kb-char]').forEach((b) =>
+    b.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      applyToTarget((before) => before + b.dataset.kbChar);
+    })
+  );
+  dock.querySelector('[data-kb-act="shift"]')?.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    shiftOn = !shiftOn;
+    renderKeyboardUI();
+  });
+  dock.querySelector('[data-kb-act="bksp"]')?.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    applyToTarget((before) => backspaceHangul(before));
+  });
+}
