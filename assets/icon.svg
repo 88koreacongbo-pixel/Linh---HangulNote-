@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CA6180"/>
+      <stop offset="55%" stop-color="#FCB7C7"/>
+      <stop offset="100%" stop-color="#9ED3DC"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="44" y="44" width="424" height="424" rx="84" fill="none" stroke="#F7FFE0" stroke-opacity="0.55" stroke-width="10"/>
+  <text x="256" y="300" text-anchor="middle" font-family="'Noto Sans KR', sans-serif" font-size="220" font-weight="800" fill="#ffffff">한</text>
+  <circle cx="388" cy="132" r="36" fill="#F7FFE0"/>
+  <text x="388" y="143" text-anchor="middle" font-family="'Inter', sans-serif" font-size="30" font-weight="800" fill="#CA6180">AI</text>
+</svg>

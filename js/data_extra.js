@@ -1,0 +1,317 @@
+// HangulNote — Extended Knowledge Base: Vocab Images, Social Grammar Tips, Reading Aloud, Running Man & Full TOPIK Sets
+
+export const VOCAB_IMAGES = {
+  '한국어': 'https://images.unsplash.com/photo-1517154421773-0529f29ea451?w=480&auto=format&fit=crop&q=75',
+  '학생': 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=480&auto=format&fit=crop&q=75',
+  '학교': 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=480&auto=format&fit=crop&q=75',
+  '도서관': 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?w=480&auto=format&fit=crop&q=75',
+  '식당': 'https://images.unsplash.com/photo-1498654896293-37aacf113fd9?w=480&auto=format&fit=crop&q=75',
+  '회사원': 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=480&auto=format&fit=crop&q=75',
+  '같이': 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=480&auto=format&fit=crop&q=75',
+  '한국말': 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=480&auto=format&fit=crop&q=75',
+  '좋다': 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=480&auto=format&fit=crop&q=75',
+  '약속': 'https://images.unsplash.com/photo-1506784983877-45594efa4cbe?w=480&auto=format&fit=crop&q=75',
+  '연락': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=480&auto=format&fit=crop&q=75',
+  '준비': 'https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=480&auto=format&fit=crop&q=75',
+  '경험': 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=480&auto=format&fit=crop&q=75',
+  '문화': 'https://images.unsplash.com/photo-1538485399081-7191377e8241?w=480&auto=format&fit=crop&q=75',
+  '시간': 'https://images.unsplash.com/photo-1508962914676-12e889407f52?w=480&auto=format&fit=crop&q=75',
+  '영화': 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=480&auto=format&fit=crop&q=75',
+  '병원': 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=480&auto=format&fit=crop&q=75',
+  '서울역': 'https://images.unsplash.com/photo-1538485399081-7191377e8241?w=480&auto=format&fit=crop&q=75',
+  '전화': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=480&auto=format&fit=crop&q=75',
+  '여행': 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=480&auto=format&fit=crop&q=75'
+};
+
+export const GRAMMAR_SOCIAL_TIPS = {
+  g1: {
+    goldenRule: 'N + 은/는 nhấn mạnh THÔNG TIN ĐẰNG SAU (vị ngữ / mô tả / so sánh), còn N + 이/가 nhấn mạnh CHÍNH CHỦ NGỮ đằng trước (AI / CÁI GÌ)!',
+    searchQuery: 'phân biệt 은는 và 이가 tiếng Hàn',
+    communityTips: [
+      {
+        platform: 'TikTok / YouTube',
+        title: 'Quy tắc mũi tên trọng tâm (Focus Arrow)',
+        body: '• "저는 학생이에요" → Trọng tâm đổ về ĐẰNG SAU ("là học sinh").\n• "제가 학생이에요" → Trọng tâm đổ vào CHỦ NGỮ ("CHÍNH TÔI mới là học sinh, không phải người khác").'
+      },
+      {
+        platform: 'Facebook Cộng đồng tiếng Hàn',
+        title: 'Mẹo "Kể chuyện cổ tích" cực dễ nhớ',
+        body: 'Lần đầu nhắc tới nhân vật mới luôn dùng 이/가 ("옛날에 한 남자가 살았어요"). Từ câu thứ 2 trở đi, nhân vật đã biết rồi nên chuyển sang 은/는 ("그 남자는 착했어요").'
+      },
+      {
+        platform: 'Video luyện nghe bản xứ',
+        title: 'Sắc thái "nhưng mà..." ngầm của 은/는',
+        body: 'Khi nói "맛은 있어요" (Vị thì ngon đấy...), người Hàn nghe là biết đằng sau bạn sắp chê thứ khác (giá đắt hoặc phục vụ chậm)!'
+      }
+    ]
+  },
+  g2: {
+    goldenRule: 'N + 에 là "chấm tọa độ tĩnh / đích đến", còn N + 에서 là "sân khấu diễn ra hành động"!',
+    searchQuery: 'phân biệt 에 và 에서 tiếng Hàn',
+    communityTips: [
+      {
+        platform: 'TikTok',
+        title: 'Mẹo tưởng tượng máy ảnh',
+        body: 'Chụp ảnh tĩnh (ở đâu, đến đâu: 있다/없다/가다/오다) → dùng 에. Quay video có chuyển động hành động (ăn, học, gặp, mua) → dùng 에서.'
+      },
+      {
+        platform: 'YouTube',
+        title: 'Bẫy hay nhầm với 살다 & 일하다',
+        body: '일하다 (làm việc) là hành động nên dùng 회사에서 일해요. Còn 있다 (ở công ty) chỉ vị trí nên dùng 회사에 있어요.'
+      }
+    ]
+  },
+  g3: {
+    goldenRule: 'Mình muốn dùng "-고 싶다", người thứ 3 muốn BẮT BUỘC đổi thành "-고 싶어하다"!',
+    searchQuery: 'cách dùng 고 싶다 và 고 싶어하다 tiếng Hàn',
+    communityTips: [
+      {
+        platform: 'Facebook / TikTok',
+        title: 'Vì sao không nói "민수 씨는 가고 싶어요"?',
+        body: 'Người Hàn quan niệm bạn không thể chui vào đầu người khác để biết 100% cảm xúc bên trong họ, nên ngôi thứ 3 phải thêm "-어하다" (có vẻ/biểu hiện là muốn).'
+      }
+    ]
+  },
+  g4: {
+    goldenRule: 'Vế sau có rủ rê/mệnh lệnh (-(으)세요, -자, -ㄹ까요) → CẤM dùng -아/어서, BẮT BUỘC dùng -(으)니까!',
+    searchQuery: 'phân biệt 아어서 và 으니까 tiếng Hàn TOPIK',
+    communityTips: [
+      {
+        platform: 'YouTube Luyện thi TOPIK',
+        title: '3 KHÔNG của -아/어서',
+        body: '1. KHÔNG chia quá khứ (았/었) trước -아서.\n2. KHÔNG đi với câu mệnh lệnh/rủ rê.\n3. LUÔN dùng -아/어서 với 감사합니다 / 미안해요 / 반갑습니다.'
+      }
+    ]
+  },
+  g5: {
+    goldenRule: 'Nhớ cách chữ trước và sau "수" (갈 수 있어요) và đọc căng [-ㄹ 쑤]!',
+    searchQuery: 'ngữ pháp 을 수 있다 cách dùng và biến âm',
+    communityTips: [
+      {
+        platform: 'TikTok',
+        title: 'Mẹo nói tự nhiên như người Hàn',
+        body: 'Văn viết/TOPIK dùng "-(으)ㄹ 수 없어요", nhưng nói chuyện hằng ngày người Hàn chuộng "못 + V" cho nhanh gọn (VD: 오늘 못 가요!).'
+      }
+    ]
+  }
+};
+
+export const READING_PASSAGES = [
+  {
+    id: 'read-1',
+    title: 'Bài đọc 1: Một ngày của sinh viên ở Seoul (서울 대학생의 하루)',
+    level: 'Sơ cấp 1 (TOPIK I)',
+    source: 'Tiếng Hàn Tổng hợp 1 · Mở rộng',
+    lines: [
+      { kr: '저는 서울에서 한국어를 공부하는 베트남 학생입니다.', vi: 'Tôi là sinh viên Việt Nam đang học tiếng Hàn tại Seoul.' },
+      { kr: '매일 아침 여덟 시에 학교에 갑니다.', vi: 'Mỗi sáng tôi đến trường lúc 8 giờ.' },
+      { kr: '오전에는 교실에서 한국말을 배우고, 오후에는 도서관에서 책을 읽습니다.', vi: 'Buổi sáng tôi học tiếng Hàn ở lớp, còn buổi chiều tôi đọc sách ở thư viện.' },
+      { kr: '저녁에는 친구와 같이 학교 앞 식당에서 밥을 먹습니다.', vi: 'Buổi tối tôi ăn cơm cùng bạn ở quán ăn trước cổng trường.' }
+    ]
+  },
+  {
+    id: 'read-2',
+    title: 'Bài đọc 2: Kế hoạch cuối tuần cùng bạn thân (주말 약속)',
+    level: 'Sơ cấp 1B (Giáo trình Seoul)',
+    source: 'Giáo trình Seoul 1B · Bổ trợ',
+    lines: [
+      { kr: '이번 주말에 친한 친구와 약속이 있어요.', vi: 'Cuối tuần này tôi có hẹn với người bạn thân.' },
+      { kr: '날씨가 정말 좋으니까 공원에서 같이 산책하고 싶어요.', vi: 'Vì thời tiết thật sự rất đẹp nên tôi muốn cùng đi dạo ở công viên.' },
+      { kr: '오후에는 영화관에서 재미있는 한국 영화를 볼 거예요.', vi: 'Buổi chiều chúng tôi sẽ xem một bộ phim Hàn Quốc thú vị ở rạp chiếu phim.' },
+      { kr: '도착하면 바로 연락하기로 했어요.', vi: 'Chúng tôi đã hẹn là khi nào tới nơi sẽ liên lạc ngay.' }
+    ]
+  },
+  {
+    id: 'read-3',
+    title: 'Bài đọc 3: Văn hoá quán cà phê Hàn Quốc (한국의 카페 문화)',
+    level: 'Trung cấp (TOPIK II)',
+    source: 'Đọc hiểu TOPIK II · Đời sống',
+    lines: [
+      { kr: '한국 사람들은 식사 후에 카페에 가서 커피를 마시는 것을 좋아합니다.', vi: 'Người Hàn Quốc rất thích đến quán cà phê uống cà phê sau bữa ăn.' },
+      { kr: '특히 겨울에도 차가운 아이스 아메리카노를 마시는 사람이 많습니다.', vi: 'Đặc biệt ngay cả mùa đông cũng có rất nhiều người uống Americano đá lạnh.' },
+      { kr: '요즘은 카페에서 공부하거나 일하는 사람들도 쉽게 볼 수 있습니다.', vi: 'Gần đây cũng có thể dễ dàng nhìn thấy nhiều người học bài hoặc làm việc tại quán cà phê.' }
+    ]
+  },
+  {
+    id: 'read-4',
+    title: 'Bài đọc 4 (SNU 1B · 9단원): Đi bệnh viện & Nghỉ ngơi (병원)',
+    level: 'Sơ cấp 1B (서울대 한국어+)',
+    source: 'SNU Korean+ 1B · Unit 9',
+    lines: [
+      { kr: '어제 저녁부터 목이 아프고 열이 조금 났습니다.', vi: 'Từ tối hôm qua cổ họng tôi bị đau và hơi sốt nhẹ.' },
+      { kr: '오늘 아침에 학교 앞 병원에 가서 진찰을 받았습니다.', vi: 'Sáng nay tôi đã đến bệnh viện trước cổng trường để khám bệnh.' },
+      { kr: '의사 선생님께서 약을 먹고 집에서 푹 쉬라고 하셨습니다.', vi: 'Bác sĩ dặn tôi hãy uống thuốc và nghỉ ngơi thật khoẻ ở nhà.' },
+      { kr: '오늘은 무리하지 말고 따뜻한 물을 많이 마셔야 합니다.', vi: 'Hôm nay tôi không được gắng sức mà phải uống nhiều nước ấm.' }
+    ]
+  },
+  {
+    id: 'read-5',
+    title: 'Bài đọc 5 (SNU 1B · 11단원): Kế hoạch đi Busan từ ga Seoul (교통)',
+    level: 'Sơ cấp 1B (서울대 한국어+)',
+    source: 'SNU Korean+ 1B · Unit 11',
+    lines: [
+      { kr: '이번 방학에 친구와 같이 부산에 여행을 가려고 합니다.', vi: 'Kỳ nghỉ này tôi dự định đi du lịch Busan cùng với bạn.' },
+      { kr: '우리 집에서 서울역까지 지하철로 10분쯤 걸립니다.', vi: 'Từ nhà tôi đến ga Seoul đi tàu điện ngầm mất khoảng 10 phút.' },
+      { kr: '서울역에서 KTX를 타면 부산까지 빠르고 편하게 갈 수 있습니다.', vi: 'Nếu bắt tàu KTX từ ga Seoul thì có thể đến Busan nhanh chóng và thoải mái.' }
+    ]
+  }
+];
+
+export const RUNNING_MAN_SCENES = [
+  {
+    id: 'scene-rm-1',
+    title: 'Running Man (런닝맨) — Màn phản bội & Đoán món ăn kinh điển',
+    source: 'SBS Running Man · Variety Show',
+    level: 'Sơ - Trung cấp (Giao tiếp thật)',
+    youtubeId: '',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=런닝맨+레전드+웃긴+장면+자막',
+    backdrop: '🏃‍♂️',
+    cultureNote: 'Trong Running Man, các thành viên dùng rất nhiều câu cảm thán đời thực như "대박!" (Đỉnh quá!), "진짜요?" (Thật á?), "말도 안 돼!" (Vô lý / Không thể tin được!).',
+    lines: [
+      { start: 0, end: 4, kr: '잠깐만요! 이거 진짜 반칙 아니에요?', vi: 'Khoan đã! Cái này chẳng phải chơi gian (phạm luật) thật sao?' },
+      { start: 4, end: 8, kr: '아니에요, 형! 제가 먼저 찾았어요!', vi: 'Không phải đâu anh ơi! Em là người tìm thấy trước mà!' },
+      { start: 8, end: 12, kr: '말도 안 돼! 아까 같이 나누기로 약속했잖아요!', vi: 'Vô lý! Lúc nãy rõ ràng đã hứa sẽ chia cùng nhau rồi mà!' },
+      { start: 12, end: 16, kr: '런닝맨에서는 아무도 믿으면 안 돼요. 알죠?', vi: 'Trong Running Man thì không được tin ai cả. Anh biết rồi mà đúng không?' }
+    ]
+  },
+  {
+    id: 'scene-rm-2',
+    title: 'Running Man (런닝맨) — Thử thách gọi món & Nói nhanh tiếng Hàn',
+    source: 'SBS Running Man · Nhiệm vụ ẩm thực',
+    level: 'Sơ cấp (Nghe phản xạ)',
+    youtubeId: '',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=런닝맨+먹방+미션+자막',
+    backdrop: '🍲',
+    cultureNote: 'Cấu trúc "-(으)ㄹ 줄 알았어요" (Cứ tưởng là...) và "너무 맛있어 보여요" (Trông ngon quá đi) xuất hiện cực kỳ dày đặc trong show giải trí Hàn.',
+    lines: [
+      { start: 0, end: 4, kr: '와, 이 김치찌개 진짜 맛있어 보여요!', vi: 'Oa, nồi canh kim chi này trông ngon thật sự luôn!' },
+      { start: 4, end: 8, kr: '시간이 없으니까 빨리 먹고 출발합시다!', vi: 'Vì không có thời gian nên chúng ta ăn nhanh rồi xuất phát thôi!' },
+      { start: 8, end: 12, kr: '우리 팀이 무조건 일등 할 수 있어요. 파이팅!', vi: 'Đội chúng ta chắc chắn có thể giành hạng nhất. Cố lên!' }
+    ]
+  }
+];
+
+export const EXPANDED_TOPIK_SETS = {
+  topik1_83: {
+    id: 'topik1_83',
+    badge: 'TOPIK I · Kỳ 83',
+    title: 'Đề thi thử TOPIK I (Tổng hợp chuẩn Kỳ 83 — Nghe & Đọc)',
+    durationMinutes: 25,
+    questions: [
+      { id: '83-1', skill: 'Nghe (듣기)', audioText: '여기가 도서관이에요?', prompt: 'Nghe câu hỏi và chọn câu trả lời đúng nhất:', options: ['네, 도서관이에요.', '아니요, 학교에 가요.', '네, 책을 좋아해요.', '아니요, 학생이 많아요.'], answer: 0, explain: '"여기가 도서관이에요?" (Đây là thư viện phải không?) → "네, 도서관이에요."' },
+      { id: '83-2', skill: 'Nghe (듣기)', audioText: '내일 오후에 시간이 있어요? 같이 영화 볼까요?', prompt: 'Người nói rủ làm gì vào chiều mai?', options: ['Đi thư viện đọc sách', 'Cùng đi xem phim', 'Đi ăn cơm ở nhà hàng', 'Gặp giáo viên'], answer: 1, explain: '"같이 영화 볼까요?" = Chúng ta cùng xem phim nhé?' },
+      { id: '83-3', skill: 'Nghe (듣기)', audioText: '아이스 아메리카노 한 잔 주세요. 여기서 마실게요.', prompt: 'Cuộc hội thoại này diễn ra ở đâu?', options: ['병원 (Bệnh viện)', '도서관 (Thư viện)', '카페 (Quán cà phê)', '은행 (Ngân hàng)'], answer: 2, explain: 'Gọi "아이스 아메리카노 한 잔" (1 ly Americano đá) → ở quán cà phê.' },
+      { id: '83-4', skill: 'Nghe (듣기)', audioText: '주말에 뭐 했어요? 집에서 푹 쉬었어요.', prompt: 'Cuối tuần người nói đã làm gì?', options: ['Đi du lịch Seoul', 'Nghỉ ngơi thoải mái ở nhà', 'Đi mua sắm cùng bạn', 'Học bài ở trường'], answer: 1, explain: '"집에서 푹 쉬었어요" = Đã nghỉ ngơi thoải mái ở nhà.' },
+      { id: '83-5', skill: 'Đọc (Tiểu từ)', prompt: '저는 매일 도서관(   ) 한국어를 공부해요.', options: ['에', '에서', '으로', '하고'], answer: 1, explain: 'Hành động học (공부해요) diễn ra tại thư viện → dùng 에서.' },
+      { id: '83-6', skill: 'Đọc (Tiểu từ)', prompt: '누가 이 음식을 만들었어요? — 제 동생(   ) 만들었어요.', options: ['은', '는', '이', '가'], answer: 2, explain: 'Trả lời "Ai (누가)?" nhấn mạnh chủ ngữ → dùng 이/가. "동생" có patchim → 이.' },
+      { id: '83-7', skill: 'Đọc (Biến âm)', prompt: 'Cách phát âm đúng của từ "한국말" là gì?', options: ['[한국말]', '[한구말]', '[한궁말]', '[한군말]'], answer: 2, explain: 'Mũi hoá (비음화): ㄱ + ㅁ → ㅇ + ㅁ → [한궁말].' },
+      { id: '83-8', skill: 'Đọc (Từ vựng)', prompt: 'Chọn từ trái nghĩa với "크다" (to/lớn):', options: ['많다', '작다', '좋다', '멀다'], answer: 1, explain: '크다 (to) ↔ 작다 (nhỏ).' },
+      { id: '83-9', skill: 'Đọc (Ngữ pháp)', prompt: '제 친구는 한국에 여행을 가(   ).', options: ['고 싶어요', '고 싶어해요', '고 싶습니다', '고 싶었어요'], answer: 1, explain: 'Chủ ngữ ngôi thứ 3 ("제 친구") dùng -고 싶어해요.' },
+      { id: '83-10', skill: 'Đọc (Hiểu đoạn văn)', prompt: 'Đọc đoạn sau: "저는 베트남 사람입니다. 한국 문화가 좋아서 한국어를 배웁니다. 매일 1시간씩 연습합니다." Ý nào ĐÚNG?', options: ['Người viết sống ở Hàn Quốc.', 'Người viết học tiếng Hàn vì thích văn hoá Hàn.', 'Người viết chỉ học vào cuối tuần.', 'Người viết là giáo viên.'], answer: 1, explain: '"한국 문화가 좋아서 한국어를 배웁니다" = Học tiếng Hàn vì thích văn hoá Hàn.' }
+    ]
+  },
+  topik1_91: {
+    id: 'topik1_91',
+    badge: 'TOPIK I · Kỳ 91',
+    title: 'Đề thi thử TOPIK I (Tổng hợp chuẩn Kỳ 91 — Phản xạ & Đọc)',
+    durationMinutes: 20,
+    questions: [
+      { id: '91-1', skill: 'Nghe (듣기)', audioText: '실례지만 화장실이 어디에 있어요? 저기 엘리베이터 옆에 있어요.', prompt: 'Nhà vệ sinh ở đâu?', options: ['Bên cạnh thang máy', 'Trước cổng trường', 'Trong nhà hàng', 'Ở tầng 1'], answer: 0, explain: '"엘리베이터 옆에 있어요" = Ở bên cạnh thang máy.' },
+      { id: '91-2', skill: 'Nghe (듣기)', audioText: '비가 많이 오니까 우산을 꼭 챙기세요.', prompt: 'Vì sao người nói dặn mang ô?', options: ['Vì trời nắng gắt', 'Vì trời mưa nhiều', 'Vì gió thổi mạnh', 'Vì tuyết rơi'], answer: 1, explain: '"비가 많이 오니까" = Vì trời mưa nhiều.' },
+      { id: '91-3', skill: 'Đọc (Ngữ pháp)', prompt: '오늘 저녁에 시간이 없(   ) 내일 만납시다.', options: ['어서', '으니까', '지만', '고'], answer: 1, explain: 'Vế sau là câu rủ rê (-ㅂ시다) → bắt buộc dùng -(으)니까 → 없으니까.' },
+      { id: '91-4', skill: 'Đọc (Biến âm)', prompt: 'Từ nào phát âm theo quy tắc Lỏng hoá (유음화)?', options: ['학교 [학꾜]', '같이 [가치]', '연락 [열락]', '국물 [궁물]'], answer: 2, explain: '연락 (ㄴ + ㄹ → ㄹ + ㄹ) → [열락] là lỏng hoá.' },
+      { id: '91-5', skill: 'Đọc (Từ vựng)', prompt: '아침에 일어나서 세수를 하고 옷을 (   ).', options: ['먹어요', '입어요', '마셔요', '신어요'], answer: 1, explain: '옷을 입다 = mặc quần áo.' },
+      { id: '91-6', skill: 'Đọc (Hiểu thông báo)', prompt: 'Thông báo: "도서관에서는 음식을 먹을 수 없습니다. 휴대전화는 진동으로 해 주세요." Điều nào ĐÚNG?', options: ['Có thể ăn nhẹ trong thư viện.', 'Không được ăn uống trong thư viện.', 'Phải tắt nguồn điện thoại hoàn toàn.', 'Thư viện đóng cửa vào Chủ nhật.'], answer: 1, explain: '"음식을 먹을 수 없습니다" = Không thể ăn thức ăn trong thư viện.' },
+      { id: '91-7', skill: 'Đọc (Ngữ pháp)', prompt: '어제 너무 피곤(   ) 일찍 잤어요.', options: ['해서', '하니까', '했어서', '하지만'], answer: 0, explain: 'Nguyên nhân khách quan ở quá khứ không chia thì trước -아서/어서 → 피곤해서.' },
+      { id: '91-8', skill: 'Đọc (Hán-Hàn)', prompt: 'Từ "회사원" (Hội Xã Viên) có nghĩa là gì?', options: ['Giáo viên', 'Nhân viên công ty', 'Bác sĩ bệnh viện', 'Chủ quán ăn'], answer: 1, explain: '회사 (công ty) + 원 (viên) = Nhân viên công ty.' }
+    ]
+  },
+  topik2_83: {
+    id: 'topik2_83',
+    badge: 'TOPIK II · Kỳ 83',
+    title: 'Đề thi thử TOPIK II (Cấp 3–4 — Ngữ pháp, Đọc hiểu & Viết 51–52)',
+    durationMinutes: 25,
+    questions: [
+      { id: '283-1', skill: 'Ngữ pháp trung cấp', prompt: '날씨가 많이 추워졌(   ) 따뜻한 옷을 꼭 챙겨 입으세요.', options: ['어서', '으니까', '지만', '도록'], answer: 1, explain: 'Trước có quá khứ 졌- và sau là mệnh lệnh -세요 → dùng -(으)니까.' },
+      { id: '283-2', skill: 'Từ vựng Hán-Hàn', prompt: '새로운 회사에 지원하기 전에 면접을 철저히 (   ) 해야 한다.', options: ['약속', '준비', '도서관', '시간'], answer: 1, explain: '면접을 준비하다 = chuẩn bị phỏng vấn.' },
+      { id: '283-3', skill: 'Biến âm & Chính tả', prompt: 'Cặp từ nào áp dụng quy tắc Vòm hoá (구개음화)?', options: ['학교 → [학꾜]', '설날 → [설랄]', '같이 → [가치]', '국물 → [궁물]'], answer: 2, explain: '같이 → [가치] (ㅌ + 이 → 치).' },
+      { id: '283-4', skill: 'Ngữ pháp trung cấp', prompt: '한국에 온 지 벌써 1년이 (   ).', options: ['되었어요', '갔어요', '했어요', '왔어요'], answer: 0, explain: 'Cấu trúc "-(으)ㄴ 지 + thời gian + 되다" = Đã được bao lâu kể từ khi...' },
+      { id: '283-5', skill: 'Viết (Câu 51)', prompt: 'Hoàn thành thông báo: "한국어 말하기 대회 참가를 원하는 학생은 수요일까지 (   ). (đăng ký / 신청하다)"', options: ['신청해', '신청하시기 바랍니다', '신청하고 싶어', '신청했어서'], answer: 1, explain: 'Thông báo trang trọng câu 51 TOPIK II dùng "-(으)시기 바랍니다".' },
+      { id: '283-6', skill: 'Viết (Câu 52)', prompt: 'Điền văn viết (-는다/다): "스마트폰은 편리하지만 너무 오래 사용하면 눈에 좋지 (   )."', options: ['않아요', '않는다', '않습니다', '않아서'], answer: 1, explain: 'Câu 52 TOPIK II bắt buộc dùng văn viết thể thông thường: 좋지 않다 → 좋지 않는다 / 않다 (với tính từ 좋지 않다).' },
+      { id: '283-7', skill: 'Đọc hiểu', prompt: 'Đọc đoạn sau: "최근 1인 가구가 증가하면서 소포장 식품의 판매량이 크게 늘고 있다." Lý do thực phẩm đóng gói nhỏ tăng mạnh là gì?', options: ['Do giá thực phẩm giảm', 'Do số hộ gia đình 1 người tăng lên', 'Do người dân ít nấu ăn', 'Do siêu thị mở rộng'], answer: 1, explain: '"1인 가구가 증가하면서" = Cùng với việc hộ gia đình 1 người gia tăng.' },
+      { id: '283-8', skill: 'Ngữ pháp dễ nhầm', prompt: 'Sự khác biệt sắc thái của "저는 커피는 마셔요" (dùng 는) là gì?', options: ['Nhấn mạnh chính tôi uống', 'Hàm ý so sánh: cà phê thì uống (nhưng đồ uống khác có thể không)', 'Chỉ hành động đã kết thúc', 'Không có nghĩa khác biệt'], answer: 1, explain: 'Dùng 은/는 ở tân ngữ (커피는) tạo sắc thái đối chiếu/nhấn mạnh vế tương phản.' }
+    ]
+  },
+  topik2_91: {
+    id: 'topik2_91',
+    badge: 'TOPIK II · Kỳ 91',
+    title: 'Đề thi thử TOPIK II (Cấp 4–5 — Đọc báo & Viết học thuật)',
+    durationMinutes: 25,
+    questions: [
+      { id: '291-1', skill: 'Ngữ pháp cao cấp', prompt: '아무리 바쁘(   ) 아침 식사는 거르지 않는 것이 좋다.', options: ['더라도', '느라고', '자마자', '기 때문에'], answer: 0, explain: '"아무리 ~더라도" = Dù có ... đến mấy đi nữa.' },
+      { id: '291-2', skill: 'Ngữ pháp trung cấp', prompt: '어제 밤늦게까지 시험 공부를 하(   ) 오늘 아침에 늦잠을 잤다.', options: ['느라고', '려고', '도록', '거든'], answer: 0, explain: '"-느라고" chỉ nguyên nhân gây ra kết quả tiêu cực phía sau (vì mải làm A nên bị B).' },
+      { id: '291-3', skill: 'Từ vựng học thuật', prompt: 'Chọn từ đồng nghĩa với "늘다" (tăng lên) trong bài viết biểu đồ câu 53:', options: ['감소하다', '증가하다', '유지하다', '중단하다'], answer: 1, explain: '늘다 = 증가하다 (tăng lên) ↔ 감소하다 (giảm xuống).' },
+      { id: '291-4', skill: 'Đọc hiểu', prompt: '"독서는 지식을 쌓을 뿐만 아니라 타인의 감정을 이해하는 공감 능력도 키워 준다." Đọc sách giúp ích điều gì?', options: ['Chỉ giúp tăng kiến thức', 'Vừa tích luỹ kiến thức vừa nuôi dưỡng khả năng đồng cảm', 'Giúp ngủ ngon hơn', 'Thay thế giao tiếp xã hội'], answer: 1, explain: '"-ㄹ 뿐만 아니라 ... -도" = Không chỉ ... mà còn ...' },
+      { id: '291-5', skill: 'Viết (Câu 53 biểu đồ)', prompt: 'Mẫu câu chuẩn để mở đầu bài phân tích biểu đồ TOPIK câu 53 là:', options: ['조사한 결과 다음과 같이 나타났다.', '조사해서 진짜 놀랐어요.', '조사하니까 재미있어요.', '조사하고 싶어요.'], answer: 0, explain: '"~을/를 조사한 결과 다음과 같이 나타났다" là câu mở bài chuẩn điểm cao câu 53.' },
+      { id: '291-6', skill: 'Ngữ pháp', prompt: '집에 도착하(   ) 손을 깨끗이 씻어야 한다.', options: ['자마자', '는 바람에', '는 대신에', '을 뻔했다'], answer: 0, explain: '"-자마자" = Ngay sau khi (vừa về tới nhà là phải rửa tay ngay).' }
+    ]
+  }
+};
+
+export const LESSON_READING_TESTS = {
+  default: {
+    passageKr: '저는 매일 한국어를 공부합니다. 아침에는 단어를 외우고, 저녁에는 도서관에서 문법을 연습합니다. 주말에는 친구와 같이 한국 영화를 보면서 발음을 따라 말합니다.',
+    passageVi: 'Mỗi ngày tôi đều học tiếng Hàn. Buổi sáng tôi thuộc từ vựng, buổi tối tôi luyện ngữ pháp ở thư viện. Cuối tuần tôi vừa xem phim Hàn cùng bạn vừa nói theo phát âm.',
+    question: 'Buổi tối người viết làm gì?',
+    options: ['Thuộc từ vựng ở nhà', 'Luyện ngữ pháp ở thư viện', 'Xem phim Hàn ở rạp', 'Đi ăn cùng bạn'],
+    answer: 1,
+    explain: '"저녁에는 도서관에서 문법을 연습합니다" = Buổi tối luyện ngữ pháp ở thư viện.',
+    rewritePrompt: 'Hãy tự viết lại câu sau sang dạng lịch sự (-아/어요) hoặc đặt 1 câu tương tự bằng từ vựng bài học:',
+    rewriteSource: '저는 학교에 갑니다. (Đổi sang đuôi -아/어요 hoặc viết 1 câu nói bạn đi đâu hôm nay)',
+    rewriteTargetWord: { korean: '학교', meaning: 'trường học', examples: [{ kr: '저는 오늘 학교에 가요.', vi: 'Hôm nay tôi đến trường.' }] }
+  },
+  'b1-1': {
+    passageKr: '안녕하세요! 저는 민수입니다. 한국 사람이고 대학교 학생입니다. 제 친구 란 씨는 베트남 사람이고 회사원입니다. 우리는 같이 한국어를 공부합니다.',
+    passageVi: 'Xin chào! Tôi là Minsu. Tôi là người Hàn Quốc và là sinh viên đại học. Bạn tôi Lan là người Việt Nam và là nhân viên công ty. Chúng tôi cùng học tiếng Hàn.',
+    question: 'Nghề nghiệp của bạn Lan (란 씨) là gì?',
+    options: ['Sinh viên đại học', 'Giáo viên', 'Nhân viên công ty', 'Bác sĩ'],
+    answer: 2,
+    explain: '"란 씨는 베트남 사람이고 회사원입니다" = Lan là nhân viên công ty.',
+    rewritePrompt: 'Tự giới thiệu tên, quốc tịch và nghề nghiệp của bạn bằng tiếng Hàn (dùng 은/는 và 이에요/예요):',
+    rewriteSource: 'Mẫu gợi ý: 저는 [Tên]이에요/예요. 베트남 사람이에요.',
+    rewriteTargetWord: { korean: '학생', meaning: 'học sinh/sinh viên', examples: [{ kr: '저는 베트남 사람이고 학생이에요.', vi: 'Tôi là người Việt Nam và là sinh viên.' }] }
+  },
+  'b1-2': {
+    passageKr: '우리 학교는 집에서 아주 가깝습니다. 학교 안에 큰 도서관과 식당이 있습니다. 학생들은 도서관에서 조용히 책을 읽습니다.',
+    passageVi: 'Trường chúng tôi rất gần nhà. Bên trong trường có thư viện lớn và nhà hàng. Học sinh đọc sách yên tĩnh ở thư viện.',
+    question: 'Bên trong trường có những địa điểm nào?',
+    options: ['Bệnh viện và công viên', 'Thư viện và nhà hàng', 'Rạp phim và quán cà phê', 'Ngân hàng và hiệu sách'],
+    answer: 1,
+    explain: '"학교 안에 큰 도서관과 식당이 있습니다" = Có thư viện lớn và nhà hàng.',
+    rewritePrompt: 'Viết 1 câu mô tả nơi bạn đang học/làm việc dùng tiểu từ 에 hoặc 에서:',
+    rewriteSource: 'Gợi ý: 도서관에서 책을 읽어요 / 학교에 있어요.',
+    rewriteTargetWord: { korean: '도서관', meaning: 'thư viện', examples: [{ kr: '저는 도서관에서 한국어를 공부해요.', vi: 'Tôi học tiếng Hàn ở thư viện.' }] }
+  },
+  'snu-9': {
+    passageKr: '어제부터 감기에 걸려서 머리가 아프고 기침이 납니다. 그래서 오늘 아침에 병원에 갔습니다. 의사 선생님께서 약을 먹고 집에서 푹 쉬라고 하셨습니다.',
+    passageVi: 'Từ hôm qua tôi bị cảm nên đau đầu và ho. Vì vậy sáng nay tôi đã đến bệnh viện. Bác sĩ dặn tôi uống thuốc và nghỉ ngơi khoẻ ở nhà.',
+    question: 'Bác sĩ đã khuyên người viết làm gì?',
+    options: ['Đi học đầy đủ', 'Uống thuốc và nghỉ ngơi ở nhà', 'Đi du lịch Busan', 'Uống cà phê đá'],
+    answer: 1,
+    explain: '"약을 먹고 집에서 푹 쉬라고 하셨습니다" = Dặn uống thuốc và nghỉ ngơi ở nhà.',
+    rewritePrompt: 'Viết 1 câu khuyên bạn bè khi bị ốm (dùng -(으)세요 hoặc -지 마세요):',
+    rewriteSource: 'Gợi ý: 약을 먹고 푹 쉬세요. / 찬 물을 마시지 마세요.',
+    rewriteTargetWord: { korean: '병원', meaning: 'bệnh viện', examples: [{ kr: '많이 아프면 꼭 병원에 가세요.', vi: 'Nếu đau nhiều nhất định hãy đến bệnh viện nhé.' }] }
+  },
+  'snu-11': {
+    passageKr: '이번 방학에 친구와 부산에 가려고 합니다. 서울역에서 KTX를 타면 2시간 반쯤 걸립니다. 부산에서 맛있는 해산물도 먹고 바다도 보고 싶습니다.',
+    passageVi: 'Kỳ nghỉ này tôi định đi Busan cùng bạn. Nếu đi KTX từ ga Seoul thì mất khoảng 2 tiếng rưỡi. Ở Busan tôi muốn ăn hải sản ngon và ngắm biển.',
+    question: 'Người viết định đi Busan bằng phương tiện gì?',
+    options: ['Xe buýt', 'Tàu KTX từ ga Seoul', 'Xe đạp', 'Đi bộ'],
+    answer: 1,
+    explain: '"서울역에서 KTX를 타면" = Đi tàu cao tốc KTX từ ga Seoul.',
+    rewritePrompt: 'Viết 1 câu nói dự định du lịch hoặc cách di chuyển của bạn (dùng -(으)려고 해요 hoặc -(으)로):',
+    rewriteSource: 'Gợi ý: 방학에 제주도에 가려고 해요. / 서울역에서 지하철로 10분 걸려요.',
+    rewriteTargetWord: { korean: '서울역', meaning: 'ga Seoul', examples: [{ kr: '서울역에서 여기까지 10분쯤 걸립니다.', vi: 'Từ ga Seoul đến đây mất khoảng 10 phút.' }] }
+  }
+};

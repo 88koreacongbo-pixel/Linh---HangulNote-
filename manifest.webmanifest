@@ -1,0 +1,21 @@
+{
+  "name": "HangulNote — Ứng dụng học tiếng Hàn thông minh",
+  "short_name": "HangulNote",
+  "description": "Ứng dụng học tiếng Hàn toàn diện cho người Việt: Giáo trình Tổng hợp & Seoul, Hán-Hàn, Biến âm tự động, Shadowing phim, Gia sư AI & luyện thi TOPIK.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7FFE0",
+  "theme_color": "#CA6180",
+  "lang": "vi",
+  "categories": ["education", "books"],
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

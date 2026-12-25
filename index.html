@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#CA6180" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="HangulNote" />
+  <title>HangulNote — Ứng dụng học tiếng Hàn thông minh</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="./styles/app.css" />
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+  <!-- Desktop Sidebar -->
+  <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-white border-r border-[#e1ebea] fixed inset-y-0 left-0 z-30">
+    <div class="px-5 py-4 border-b border-[#e1ebea] flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-[#15535e] text-white flex items-center justify-center font-extrabold text-xl kr shadow-sm">한</div>
+      <div>
+        <div class="font-extrabold text-[17px] tracking-tight text-[#172b30] leading-tight">HangulNote</div>
+        <div class="text-[11px] font-medium text-[#607377]">Học tiếng Hàn thông minh</div>
+      </div>
+    </div>
+
+    <nav id="desktop-nav" class="flex-1 overflow-y-auto p-3 space-y-1"></nav>
+
+    <div class="p-3 border-t border-[#e1ebea] space-y-2">
+      <button id="btn-open-srs-side" class="w-full hn-btn-soft px-3 py-2.5 text-sm flex items-center justify-between cursor-pointer">
+        <span class="flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4"></i> Ôn tập SRS</span>
+        <span id="srs-count-side" class="px-2 py-0.5 text-xs rounded-full bg-[#15535e] text-white font-bold">0</span>
+      </button>
+      <div class="text-[11px] text-[#607377] px-2 flex items-center justify-between">
+        <span>Mẹo: Bôi đen / chạm từ Hàn để tra</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <div class="flex-1 lg:pl-64 flex flex-col min-h-screen">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#e1ebea] px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="lg:hidden w-8 h-8 rounded-lg bg-[#15535e] text-white flex items-center justify-center font-bold kr shrink-0">한</div>
+        <div class="min-w-0">
+          <h1 id="page-title" class="font-bold text-base lg:text-lg text-[#172b30] truncate">Giáo trình</h1>
+          <p id="page-subtitle" class="text-xs text-[#607377] truncate hidden sm:block">Lộ trình Tiếng Hàn Tổng hợp & Giáo trình Seoul (SNU)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="streak-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl badge-amber text-xs font-semibold">
+          <span>🔥</span><span id="streak-val">5</span><span>ngày</span>
+        </div>
+
+        <button id="btn-install-pwa" class="hidden hn-btn-soft px-3 py-1.5 text-xs items-center gap-1.5 cursor-pointer">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> Cài App
+        </button>
+
+        <button id="btn-open-srs-top" class="lg:hidden hn-btn-soft px-2.5 py-1.5 text-xs flex items-center gap-1 cursor-pointer">
+          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+          <span id="srs-count-top" class="font-bold">0</span>
+        </button>
+
+        <button id="btn-header-google" class="hn-btn-outline px-2.5 py-1.5 text-xs hidden sm:flex items-center gap-1.5 cursor-pointer" title="Đăng nhập Google & Đồng bộ Cloud">
+          <i data-lucide="cloud" class="w-3.5 h-3.5 text-[#ca6180]"></i>
+          <span id="header-google-label">Đồng bộ Google</span>
+        </button>
+
+        <button id="btn-open-tutor" class="hn-btn-primary px-3 py-1.5 text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Gia sư AI</span>
+        </button>
+
+        <button id="btn-open-settings" class="hn-btn-outline p-2 cursor-pointer" title="Cài đặt AI & Sao lưu JSON">
+          <i data-lucide="settings" class="w-4 h-4 text-[#172b30]"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- View Container -->
+    <main id="app-main" class="flex-1 p-4 lg:p-6 max-w-6xl w-full mx-auto main-scroll-pad"></main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#e1ebea] mobile-nav px-1 pt-1.5 flex items-center justify-around"></nav>
+
+  <!-- Floating Highlight Action Button -->
+  <button id="floating-lookup-btn" class="hidden fixed z-50 hn-btn-primary px-3 py-1.5 text-xs shadow-lg flex items-center gap-1.5 cursor-pointer">
+    <i data-lucide="search" class="w-3.5 h-3.5"></i> Tra & Lưu vào kho
+  </button>
+
+  <!-- Dictionary Lookup & Save SRS Modal -->
+  <div id="dict-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border border-[#e1ebea] shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#e1ebea] flex items-center justify-between bg-[#f4f7f7]">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#15535e]"></span>
+          <span class="font-bold text-sm text-[#172b30]">Tra từ nhanh & Cầu nối Hán-Hàn</span>
+        </div>
+        <button id="dict-close" class="p-1.5 rounded-lg hover:bg-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="dict-body" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Global AI Tutor Drawer -->
+  <div id="tutor-drawer" class="hidden fixed inset-0 z-50 bg-black/35 flex justify-end">
+    <div class="bg-white w-full max-w-md h-full shadow-2xl border-l border-[#e1ebea] flex flex-col">
+      <div class="px-5 py-4 border-b border-[#e1ebea] flex items-center justify-between bg-[#f4f7f7]">
+        <div>
+          <div class="font-bold text-[#172b30] flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-[#15535e]"></i> Gia sư AI HangulNote
+          </div>
+          <div id="tutor-status-badge" class="text-[11px] text-[#607377] mt-0.5">Sẵn sàng hỗ trợ</div>
+        </div>
+        <button id="tutor-close" class="p-1.5 rounded-lg hover:bg-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="tutor-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f9fbfb]"></div>
+      <form id="tutor-form" class="p-3 border-t border-[#e1ebea] bg-white flex gap-2">
+        <input id="tutor-input" type="text" placeholder="Hỏi ngữ pháp, biến âm, hoặc dán câu tiếng Hàn..." class="flex-1 px-3 py-2 text-sm border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e]" />
+        <button type="submit" class="hn-btn-primary px-3.5 py-2 text-sm cursor-pointer">Gửi</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SRS Review Modal -->
+  <div id="srs-modal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-[#e1ebea] shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#e1ebea] flex items-center justify-between bg-[#f4f7f7]">
+        <div class="font-bold text-sm text-[#172b30] flex items-center gap-2">
+          <i data-lucide="layers" class="w-4 h-4 text-[#15535e]"></i> Ôn tập ngắt quãng (SRS)
+        </div>
+        <button id="srs-close" class="p-1.5 rounded-lg hover:bg-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="srs-body" class="p-5"></div>
+    </div>
+  </div>
+
+  <!-- Settings & JSON Backup Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl border border-[#e1ebea] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-[#e1ebea] flex items-center justify-between bg-[#f4f7f7]">
+        <div class="font-bold text-sm text-[#172b30] flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4 text-[#15535e]"></i> Cài đặt Gemini AI, PWA & Sao lưu JSON
+        </div>
+        <button id="settings-close" class="p-1.5 rounded-lg hover:bg-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="settings-body" class="p-5 overflow-y-auto space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-root" class="fixed bottom-20 lg:bottom-6 right-4 z-[60] space-y-2 pointer-events-none"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

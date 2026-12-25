@@ -1,0 +1,115 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: hangulnote_users
+    // Document ID: {userId} (must match Firebase Auth UID: request.auth.uid)
+    // Fields:
+    //   - updatedAt: number (int or float, required, > 0 and <= 9999999999999)
+    //       Unix timestamp in milliseconds of the last state sync (Date.now()).
+    //   - email: string (required, <= 254 chars, valid email matching auth token)
+    //       Authenticated user's email address (PII — strictly owner-only).
+    //   - stateJson: string (required, 2..900000 chars and <= 900000 UTF-8 bytes)
+    //       Serialized JSON snapshot of the user's HangulNote learning state
+    //       (vocab, SRS, notes, errors, progress), bounded safely below
+    //       Firestore's 1 MiB document size limit.
+    //
+    // Access Patterns (from js/cloud.js):
+    //   - getDoc(doc(db, 'hangulnote_users', currentUser.uid))
+    //   - setDoc(doc(db, 'hangulnote_users', currentUser.uid), payload, { merge: true })
+    //   - User-initiated deletion of their own document
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the resource by document ID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate that email matches the authenticated user's token (when present)
+    function isValidUserEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             (
+               (email == '' && (!('email' in request.auth.token) || request.auth.token.email == null)) ||
+               (isValidEmail(email) && (!('email' in request.auth.token) || request.auth.token.email == null || email == request.auth.token.email))
+             );
+    }
+
+    // Validate Unix millisecond timestamp (int or float, positive, bounded)
+    function isValidUpdatedAt(ts) {
+      return (ts is int || ts is float) &&
+             ts > 0 &&
+             ts <= 9999999999999;
+    }
+
+    // Validate serialized stateJson payload size (characters and UTF-8 bytes)
+    function isValidStateJson(stateJson) {
+      return stateJson is string &&
+             stateJson.size() >= 2 &&
+             stateJson.size() <= 900000 &&
+             stateJson.toUtf8().size() <= 900000;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUserState(data) {
+      return hasOnlyAllowedFields(['updatedAt', 'email', 'stateJson']) &&
+             hasRequiredFields(['updatedAt', 'email', 'stateJson']) &&
+             isValidUpdatedAt(data.updatedAt) &&
+             isValidUserEmail(data.email) &&
+             isValidStateJson(data.stateJson);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Per-user cloud sync state (contains PII: email; strictly owner-only)
+    match /hangulnote_users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserState(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserState(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other collections, documents, and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
