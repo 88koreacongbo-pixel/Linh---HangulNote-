@@ -1,7 +1,7 @@
 // View 3: Ngữ pháp 4 thẻ (1. Công thức -> 2. Mẹo & Bẫy + Politeness Slider -> 3. Ví dụ -> 4. Luyện tập + Hỏi AI)
 
 import { GRAMMAR_LIST } from '../data.js';
-import { GRAMMAR_SOCIAL_TIPS } from '../data_extra.js';
+import { GRAMMAR_SOCIAL_TIPS, GRAMMAR_COMPARE_TABLES } from '../data_extra.js';
 import { store } from '../store.js';
 import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
 import { speakKorean, researchGrammarSocialTips } from '../ai.js';
@@ -129,6 +129,7 @@ function renderStep1(el, g) {
 function renderStep2(el, g, container, ctx) {
   const ps = g.politenessSlider;
   const social = GRAMMAR_SOCIAL_TIPS[g.id];
+  const cmpTable = GRAMMAR_COMPARE_TABLES[g.id];
   const aiExtra = aiGrammarResearch[g.id];
   const levels = [
     { key: 'casual', label: 'Thân mật (반말)', data: ps.casual, badge: 'badge-amber' },
@@ -145,6 +146,33 @@ function renderStep2(el, g, container, ctx) {
         <div class="p-3.5 rounded-xl bg-[#e7f2f3] border border-[#15535e]/30">
           <div class="text-[11px] font-bold text-[#15535e] uppercase">⭐ Quy tắc vàng phân biệt nhanh</div>
           <div class="text-sm font-extrabold text-[#172b30] mt-1">${social.goldenRule}</div>
+        </div>
+      ` : ''}
+
+      ${cmpTable ? `
+        <div class="rounded-2xl border border-[#e1ebea] overflow-hidden bg-white shadow-sm">
+          <div class="px-4 py-2.5 bg-[#15535e] text-white font-bold text-xs sm:text-sm flex items-center justify-between">
+            <span>📊 ${cmpTable.title}</span>
+            <span class="text-[11px] opacity-90">(O) Đúng · (X) Sai</span>
+          </div>
+          <div class="grid grid-cols-2 bg-[#f4f7f7] border-b border-[#e1ebea] text-center font-extrabold text-sm kr text-[#15535e]">
+            <div class="py-2 border-r border-[#e1ebea]">${cmpTable.leftHeader}</div>
+            <div class="py-2">${cmpTable.rightHeader}</div>
+          </div>
+          <div class="divide-y divide-[#e1ebea]">
+            ${cmpTable.rows.map((r) => `
+              <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#e1ebea] text-xs">
+                <div class="p-3 space-y-1">
+                  <div class="font-bold text-[#172b30]">${r.leftTitle}</div>
+                  <div class="text-[#607377] whitespace-pre-line leading-relaxed kr">${makeInteractiveKorean(r.leftBody)}</div>
+                </div>
+                <div class="p-3 space-y-1 bg-[#fdfbf7]/70">
+                  <div class="font-bold text-[#172b30]">${r.rightTitle}</div>
+                  <div class="text-[#607377] whitespace-pre-line leading-relaxed kr">${makeInteractiveKorean(r.rightBody)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
         </div>
       ` : ''}
 

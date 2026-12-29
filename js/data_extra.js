@@ -405,3 +405,162 @@ export const TEXTBOOK_SLIDES = {
     ]
   }
 };
+
+// Detailed 2-Column Side-by-Side Comparison Tables for Confusing Grammar Pairs
+export const GRAMMAR_COMPARE_TABLES = {
+  g1: {
+    title: 'Bảng so sánh chi tiết 은/는 và 이/가 (Chuẩn 7 tiêu chí)',
+    leftHeader: '은/는',
+    rightHeader: '이/가',
+    rows: [
+      {
+        leftTitle: 'Tiểu từ bổ trợ',
+        leftBody: 'Có nhiều chức năng (xác định chủ đề/chủ thể, bổ sung ý nghĩa, sắc thái hoặc nhấn mạnh thông tin...).',
+        rightTitle: 'Tiểu từ chủ ngữ',
+        rightBody: 'Xác định danh từ là chủ thể / chủ ngữ của câu.'
+      },
+      {
+        leftTitle: 'Kết hợp với danh từ hoặc tiểu từ khác',
+        leftBody: '리사는 미국 사람이에요. (O)\n냉장고에는 사과가 있어요. (O)',
+        rightTitle: 'Chỉ kết hợp được với danh từ',
+        rightBody: '리사가 미국 사람이에요. (O)\n냉장고에가 사과가 있어요. (X)'
+      },
+      {
+        leftTitle: 'Nhấn mạnh vị ngữ (thông tin đằng sau)',
+        leftBody: '리사는 학생이에요. (Lisa thì là học sinh)\n→ Trả lời câu hỏi "리사는 누구예요?" (Lisa LÀ AI?)',
+        rightTitle: 'Nhấn mạnh chủ ngữ (đằng trước)',
+        rightBody: '리사가 학생이에요. (Chính Lisa là học sinh)\n→ Trả lời câu hỏi "누가 학생이에요?" (AI là học sinh?)'
+      },
+      {
+        leftTitle: 'Dùng khi so sánh, đối chiếu',
+        leftBody: '사과는 싸요. 포도는 비싸요.\n→ Táo thì rẻ (so với nho), còn nho thì đắt (so với táo).',
+        rightTitle: 'Dùng trong câu miêu tả thông thường',
+        rightBody: '사과가 싸요.\n→ Táo rẻ (theo cảm nhận thực tế, không so sánh với quả khác).'
+      },
+      {
+        leftTitle: 'Đối tượng đã được đề cập trước đó',
+        leftBody: '리사가 제 친구예요. 리사는 학생이에요.\n→ Lisa (người vừa được giới thiệu) là học sinh.',
+        rightTitle: 'Đối tượng xuất hiện lần đầu',
+        rightBody: '리사가 학생이에요.\n→ Nhắc tới Lisa lần đầu tiên, chưa có thông tin trước đó.'
+      },
+      {
+        leftTitle: 'Trong câu ghép / mệnh đề định ngữ: đứng sau chủ ngữ LỚN',
+        leftBody: '리사가 좋아하는 음식은 비빔밥이에요. (O)\n리사는 좋아하는 음식은 비빔밥이에요. (X)',
+        rightTitle: 'Đứng sau chủ ngữ NHỎ (mệnh đề định ngữ) hoặc chủ ngữ LỚN',
+        rightBody: '리사가 좋아하는 음식은 비빔밥이에요. (O)\n리사가 좋아하는 음식이 비빔밥이에요. (O)'
+      },
+      {
+        leftTitle: 'Giải thích, giới thiệu thông tin, sự thật chung / triết lý',
+        leftBody: '저는 학생이에요. 저는 베트남 사람이에요.\n인간은 사회적 존재예요. (Con người là một thực thể xã hội)',
+        rightTitle: 'Dùng với 있다, 없다, 되다, 아니다, 필요하다 & tính từ miêu tả',
+        rightBody: '가방에 책이 있어요.\n비빔밥이 맛있어요.'
+      }
+    ]
+  },
+  g2: {
+    title: 'Bảng so sánh chi tiết 에 và 에서',
+    leftHeader: '에',
+    rightHeader: '에서',
+    rows: [
+      {
+        leftTitle: 'Chỉ địa điểm TĨNH (trạng thái tồn tại)',
+        leftBody: '도서관에 있어요. (O) — Đang ở thư viện.\n도서관에 책을 읽어요. (X)',
+        rightTitle: 'Chỉ địa điểm diễn ra HÀNH ĐỘNG',
+        rightBody: '도서관에서 책을 읽어요. (O) — Đọc sách ở thư viện.\n도서관에서 있어요. (X)'
+      },
+      {
+        leftTitle: 'Chỉ hướng / đích đến (đến đâu)',
+        leftBody: '학교에 가요. (Đi đến trường)\n한국에 도착했어요. (Đến Hàn Quốc)',
+        rightTitle: 'Chỉ điểm xuất phát (từ đâu đến)',
+        rightBody: '베트남에서 왔어요. (Đến từ Việt Nam)\n서울역에서 출발해요. (Xuất phát từ ga Seoul)'
+      },
+      {
+        leftTitle: 'Kết hợp được với danh từ THỜI GIAN',
+        leftBody: '8시에 만나요. (O)\n주말에 쉬어요. (O)',
+        rightTitle: 'KHÔNG kết hợp với mốc thời gian đơn lẻ',
+        rightBody: '8시에서 만나요. (X)\n(Chỉ dùng khoảng: 8시에서 9시까지)'
+      },
+      {
+        leftTitle: 'Động từ đặc trưng đi kèm',
+        leftBody: '있다, 없다, 가다, 오다, 다니다, 도착하다, 앉다, 넣다.',
+        rightTitle: 'Động từ đặc trưng đi kèm',
+        rightBody: '먹다, 마시다, 공부하다, 일하다, 만나다, 사다, 운동하다.'
+      }
+    ]
+  },
+  g3: {
+    title: 'Bảng so sánh chi tiết -고 싶다 và -고 싶어하다',
+    leftHeader: '-고 싶다',
+    rightHeader: '-고 싶어하다',
+    rows: [
+      {
+        leftTitle: 'Chủ ngữ NGÔI THỨ 1 (tôi) & Câu hỏi NGÔI THỨ 2 (bạn)',
+        leftBody: '저는 한국에 가고 싶어요. (O)\n뭐 먹고 싶어요? (O)',
+        rightTitle: 'Chủ ngữ NGÔI THỨ 3 (anh ấy, cô ấy, em tôi...)',
+        rightBody: '동생은 한국에 가고 싶어해요. (O)\n동생은 한국에 가고 싶어요. (X)'
+      },
+      {
+        leftTitle: 'Bản chất từ loại: Tính từ tâm lý (형용사)',
+        leftBody: 'Không chia dạng hiện tại tiếp diễn -고 싶고 있어요 (X).',
+        rightTitle: 'Bản chất từ loại: Động từ biểu hiện (동사)',
+        rightBody: 'Chia đuôi động từ bình thường: 가고 싶어해요 / 가고 싶어합니다.'
+      },
+      {
+        leftTitle: 'Thì quá khứ (Đã từng muốn)',
+        leftBody: '어제 영화를 보고 싶었어요.',
+        rightTitle: 'Thì quá khứ ngôi thứ 3',
+        rightBody: '민수 씨도 같이 가고 싶어했어요.'
+      }
+    ]
+  },
+  g4: {
+    title: 'Bảng so sánh chi tiết -아/어서 và -(으)니까 (Bẫy TOPIK)',
+    leftHeader: '-아/어서',
+    rightHeader: '-(으)니까',
+    rows: [
+      {
+        leftTitle: 'KHÔNG đi với câu mệnh lệnh / rủ rê (-(으)세요, -ㅂ시다, -자)',
+        leftBody: '비가 와서 우산을 쓰세요. (X)\n시간이 없어서 택시를 탑시다. (X)',
+        rightTitle: 'BẮT BUỘC dùng với câu mệnh lệnh / rủ rê',
+        rightBody: '비가 오니까 우산을 쓰세요. (O)\n시간이 없으니까 택시를 탑시다. (O)'
+      },
+      {
+        leftTitle: 'KHÔNG chia quá khứ (았/었) ở vế trước',
+        leftBody: '많이 먹었어서 배불러요. (X)\n많이 먹어서 배불러요. (O)',
+        rightTitle: 'ĐƯỢC chia quá khứ (았/었) ở vế trước',
+        rightBody: '많이 먹었으니까 배불러요. (O)\n날씨가 추워졌으니까 따뜻하게 입으세요. (O)'
+      },
+      {
+        leftTitle: 'LUÔN dùng với câu cảm ơn, xin lỗi, chúc mừng',
+        leftBody: '초대해 주셔서 감사합니다. (O)\n늦어서 미안해요. (O)',
+        rightTitle: 'KHÔNG dùng với lời cảm ơn, xin lỗi',
+        rightBody: '초대해 주시니까 감사합니다. (X)\n늦으니까 미안해요. (X)'
+      },
+      {
+        leftTitle: 'Nguyên nhân khách quan & trình tự hành động A rồi B',
+        leftBody: '카페에 가서 커피를 마셨어요. (Đến quán rồi uống cà phê)',
+        rightTitle: 'Lý do chủ quan / căn cứ hiển nhiên với người nghe',
+        rightBody: '오늘 일요일이니까 길이 안 막힐 거예요.'
+      }
+    ]
+  },
+  g5: {
+    title: 'Bảng so sánh chi tiết -(으)ㄹ 수 없다 · 못 · 안',
+    leftHeader: '-(으)ㄹ 수 없다 / 못 (Không thể)',
+    rightHeader: '안 / -지 않다 (Không làm)',
+    rows: [
+      {
+        leftTitle: 'Do KHÔNG CÓ KHẢ NĂNG hoặc hoàn cảnh không cho phép',
+        leftBody: '수영할 수 없어요 / 수영을 못 해요. (Không biết bơi)\n바빠서 못 갔어요. (Bận nên không đi được)',
+        rightTitle: 'Do CHỦ Ý của bản thân không muốn làm',
+        rightBody: '수영을 안 해요. (Biết bơi nhưng không thích bơi)\n그냥 집에 안 갔어요. (Cố ý không về)'
+      },
+      {
+        leftTitle: 'Văn phong: -(으)ㄹ 수 없다 trang trọng/TOPIK · 못 dùng văn nói',
+        leftBody: '도서관에서는 음식을 먹을 수 없습니다. (Thông báo chuẩn)',
+        rightTitle: 'Vị trí đứng của 안 / 못 với động từ 하다',
+        rightBody: '공부 안 해요 (O) · 안 공부해요 (X)\n공부 못 해요 (O) · 못 공부해요 (X)'
+      }
+    ]
+  }
+};

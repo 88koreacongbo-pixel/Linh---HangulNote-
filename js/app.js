@@ -5,6 +5,7 @@ import { SRS_RATINGS } from './srs.js';
 import { lookupAndEnrichWord, askTutorAI, hasGeminiKey, speakKorean, testGeminiConnection } from './ai.js';
 import { initCloudSync, signInWithGoogle, signOutGoogle, getCloudUser, onCloudAuthChange, forceSyncNow } from './cloud.js';
 import { initKoreanKeyboard, toggleKoreanKeyboard } from './korean_keyboard.js';
+import { initStudyDock, toggleStudyDock } from './study_dock.js';
 import { analyzePhonetics } from './phonetics.js';
 import { renderCurriculum } from './views/curriculum.js';
 import { renderVocab } from './views/vocab.js';
@@ -180,6 +181,7 @@ function renderCurrentView() {
     openSRSModal,
     openTutorWithPrompt,
     toggleKoreanKeyboard,
+    toggleStudyDock,
     showToast,
     params: viewParams
   };
@@ -697,6 +699,7 @@ function initGlobalEvents() {
 // Boot
 initGlobalEvents();
 initKoreanKeyboard();
+initStudyDock({ navigate, showToast });
 initCloudSync();
 onCloudAuthChange(() => {
   renderNav();
