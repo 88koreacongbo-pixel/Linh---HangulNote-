@@ -215,6 +215,13 @@ html, body {
   animation: pulseMic 1.2s infinite;
 }
 
+@media (min-width: 1024px) {
+  body.study-dock-open #app-main {
+    padding-right: 416px;
+    transition: padding-right 0.2s ease;
+  }
+}
+
 @media (max-width: 1023px) {
   .main-scroll-pad {
     padding-bottom: 84px;

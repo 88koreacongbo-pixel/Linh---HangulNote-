@@ -73,12 +73,17 @@ export function toggleStudyDock(forceState = null, tab = null) {
   dockOpen = forceState !== null ? forceState : !dockOpen;
   if (tab) dockTab = tab;
   const panel = document.getElementById('study-companion-panel');
+  const fab = document.getElementById('global-study-fab');
   if (!panel) return;
   if (dockOpen) {
     panel.classList.remove('hidden');
+    fab?.classList.add('hidden');
+    document.body.classList.add('study-dock-open');
     renderStudyDock();
   } else {
     panel.classList.add('hidden');
+    fab?.classList.remove('hidden');
+    document.body.classList.remove('study-dock-open');
   }
 }
 
