@@ -21,11 +21,11 @@ const SPLIT_JONG = Object.fromEntries(Object.entries(COMPOUND_JONG).map(([k, v])
 
 const KEY_ROWS = [
   [
-    { q: 'Q', kr: 'ㅂ', shift: 'ㅃ', vi: 'b/p', shiftVi: 'pp' },
-    { q: 'W', kr: 'ㅈ', shift: 'ㅉ', vi: 'ch/j', shiftVi: 'tch' },
-    { q: 'E', kr: 'ㄷ', shift: 'ㄸ', vi: 't/đ', shiftVi: 'tt' },
-    { q: 'R', kr: 'ㄱ', shift: 'ㄲ', vi: 'k/g', shiftVi: 'kk' },
-    { q: 'T', kr: 'ㅅ', shift: 'ㅆ', vi: 's/x', shiftVi: 'ss' },
+    { q: 'Q', kr: 'ㅂ', shift: 'ㅃ', vi: 'b / p', shiftVi: 'pp căng' },
+    { q: 'W', kr: 'ㅈ', shift: 'ㅉ', vi: 'ch / j', shiftVi: 'tch căng' },
+    { q: 'E', kr: 'ㄷ', shift: 'ㄸ', vi: 't / đ', shiftVi: 'tt căng' },
+    { q: 'R', kr: 'ㄱ', shift: 'ㄲ', vi: 'k / g', shiftVi: 'kk căng' },
+    { q: 'T', kr: 'ㅅ', shift: 'ㅆ', vi: 's / x', shiftVi: 'ss căng' },
     { q: 'Y', kr: 'ㅛ', shift: 'ㅛ', vi: 'yô', shiftVi: 'yô' },
     { q: 'U', kr: 'ㅕ', shift: 'ㅕ', vi: 'yơ', shiftVi: 'yơ' },
     { q: 'I', kr: 'ㅑ', shift: 'ㅑ', vi: 'ya', shiftVi: 'ya' },
@@ -35,8 +35,8 @@ const KEY_ROWS = [
   [
     { q: 'A', kr: 'ㅁ', shift: 'ㅁ', vi: 'm', shiftVi: 'm' },
     { q: 'S', kr: 'ㄴ', shift: 'ㄴ', vi: 'n', shiftVi: 'n' },
-    { q: 'D', kr: 'ㅇ', shift: 'ㅇ', vi: 'ng/-', shiftVi: 'ng/-' },
-    { q: 'F', kr: 'ㄹ', shift: 'ㄹ', vi: 'r/l', shiftVi: 'r/l' },
+    { q: 'D', kr: 'ㅇ', shift: 'ㅇ', vi: 'câm / ng', shiftVi: 'câm / ng' },
+    { q: 'F', kr: 'ㄹ', shift: 'ㄹ', vi: 'r / l', shiftVi: 'r / l' },
     { q: 'G', kr: 'ㅎ', shift: 'ㅎ', vi: 'h', shiftVi: 'h' },
     { q: 'H', kr: 'ㅗ', shift: 'ㅗ', vi: 'ô', shiftVi: 'ô' },
     { q: 'J', kr: 'ㅓ', shift: 'ㅓ', vi: 'ơ', shiftVi: 'ơ' },
@@ -44,10 +44,10 @@ const KEY_ROWS = [
     { q: 'L', kr: 'ㅣ', shift: 'ㅣ', vi: 'i', shiftVi: 'i' }
   ],
   [
-    { q: 'Z', kr: 'ㅋ', shift: 'ㅋ', vi: 'kh', shiftVi: 'kh' },
-    { q: 'X', kr: 'ㅌ', shift: 'ㅌ', vi: 'th', shiftVi: 'th' },
+    { q: 'Z', kr: 'ㅋ', shift: 'ㅋ', vi: 'kh bật', shiftVi: 'kh bật' },
+    { q: 'X', kr: 'ㅌ', shift: 'ㅌ', vi: 'th bật', shiftVi: 'th bật' },
     { q: 'C', kr: 'ㅊ', shift: 'ㅊ', vi: 'ch bật', shiftVi: 'ch bật' },
-    { q: 'V', kr: 'ㅍ', shift: 'ㅍ', vi: 'ph', shiftVi: 'ph' },
+    { q: 'V', kr: 'ㅍ', shift: 'ㅍ', vi: 'ph bật', shiftVi: 'ph bật' },
     { q: 'B', kr: 'ㅠ', shift: 'ㅠ', vi: 'yu', shiftVi: 'yu' },
     { q: 'N', kr: 'ㅜ', shift: 'ㅜ', vi: 'u', shiftVi: 'u' },
     { q: 'M', kr: 'ㅡ', shift: 'ㅡ', vi: 'ư', shiftVi: 'ư' }
@@ -208,11 +208,11 @@ function renderKeyboardUI() {
   if (!dock) return;
 
   dock.innerHTML = `
-    <div class="max-w-3xl mx-auto space-y-2">
+    <div class="max-w-4xl mx-auto space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-extrabold text-[#ca6180]">⌨️ Bàn phím tiếng Hàn Online</span>
-          <span class="text-[11px] text-[#6e5a63] hidden sm:inline">(Gồm chữ Hàn + phiên âm tiếng Việt — tự ghép âm tiết)</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-extrabold text-[#ca6180]">⌨️ Bàn phím tiếng Hàn Online (Chữ Hàn + Phiên âm Tiếng Việt)</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#fdfbf7] border border-[#f0d7df] text-[#6e5a63]">Trái: Phụ âm · Phải: Nguyên âm</span>
         </div>
         <div class="flex items-center gap-1.5">
           <input id="kb-scratch-input" type="text" placeholder="Ô gõ thử tiếng Hàn..." class="px-2.5 py-1 text-xs kr border border-[#f0d7df] rounded-lg w-40 sm:w-52 bg-[#fdfbf7]" />
@@ -220,25 +220,35 @@ function renderKeyboardUI() {
         </div>
       </div>
 
+      <div class="text-[11px] text-[#276874] bg-[#e9f6f8] border border-[#9ed3dc] rounded-xl px-3 py-1 flex flex-wrap gap-x-3 gap-y-0.5">
+        <strong>Ghép nguyên âm đôi:</strong>
+        <span><strong class="kr">ㅘ</strong>(oa)=ㅗ+ㅏ</span>
+        <span><strong class="kr">ㅝ</strong>(uơ)=ㅜ+ㅓ</span>
+        <span><strong class="kr">ㅚ</strong>(uê)=ㅗ+ㅣ</span>
+        <span><strong class="kr">ㅟ</strong>(uy)=ㅜ+ㅣ</span>
+        <span><strong class="kr">ㅢ</strong>(ưi)=ㅡ+ㅣ</span>
+        <span><strong class="kr">ㅙ</strong>(oe)=ㅗ+ㅐ</span>
+      </div>
+
       <div class="space-y-1.5 select-none">
         ${KEY_ROWS.map((row, ri) => `
           <div class="flex justify-center gap-1">
-            ${ri === 2 ? `<button data-kb-act="shift" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${shiftOn ? 'bg-[#ca6180] text-white border-[#ca6180]' : 'bg-[#fdebf0] text-[#ca6180] border-[#fcb7c7]'}">⇧ Shift</button>` : ''}
+            ${ri === 2 ? `<button data-kb-act="shift" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${shiftOn ? 'bg-[#ca6180] text-white border-[#ca6180]' : 'bg-[#fdebf0] text-[#ca6180] border-[#fcb7c7]'}">⇧ Shift<div class="text-[9px] font-normal">Âm căng</div></button>` : ''}
             ${row.map((k) => {
               const ch = shiftOn ? k.shift : k.kr;
               const vi = shiftOn ? k.shiftVi : k.vi;
               const isV = isVowel(ch);
               return `
-                <button data-kb-jamo="${ch}" class="flex-1 max-w-[66px] min-w-[30px] py-1 px-0.5 rounded-xl border transition active:scale-95 cursor-pointer flex flex-col items-center justify-center leading-tight ${
+                <button data-kb-jamo="${ch}" class="flex-1 max-w-[76px] min-w-[32px] py-1.5 px-1 rounded-xl border transition active:scale-95 cursor-pointer flex flex-col items-center justify-center leading-tight shadow-xs ${
                   isV ? 'bg-[#e9f6f8] border-[#9ed3dc] hover:bg-[#d7eff3]' : 'bg-white border-[#f0d7df] hover:bg-[#fdebf0]'
                 }">
-                  <span class="text-[9px] text-[#6e5a63] font-mono self-start pl-1 hidden sm:block">${k.q}</span>
-                  <span class="text-sm sm:text-base font-extrabold kr text-[#2b1d23]">${ch}</span>
-                  <span class="text-[9px] sm:text-[10px] font-semibold ${isV ? 'text-[#276874]' : 'text-[#ca6180]'}">${vi}</span>
+                  <span class="text-[9px] text-[#6e5a63] font-mono self-end pr-0.5 leading-none">${k.q}</span>
+                  <span class="text-base sm:text-lg font-extrabold kr text-[#2b1d23] leading-tight">${ch}</span>
+                  <span class="text-[10px] sm:text-[11px] font-bold mt-0.5 px-1 rounded ${isV ? 'text-[#1e5f70] bg-white/70' : 'text-[#a83d5d] bg-[#fdebf0]/70'}">${vi}</span>
                 </button>
               `;
             }).join('')}
-            ${ri === 2 ? `<button data-kb-act="bksp" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#fde8ee] text-[#a83d5d] border border-[#fcb7c7] cursor-pointer">⌫ Xoá</button>` : ''}
+            ${ri === 2 ? `<button data-kb-act="bksp" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold bg-[#fde8ee] text-[#a83d5d] border border-[#fcb7c7] cursor-pointer">⌫ Xoá</button>` : ''}
           </div>
         `).join('')}
 
