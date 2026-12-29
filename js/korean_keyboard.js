@@ -239,12 +239,12 @@ function renderKeyboardUI() {
               const vi = shiftOn ? k.shiftVi : k.vi;
               const isV = isVowel(ch);
               return `
-                <button data-kb-jamo="${ch}" class="flex-1 max-w-[76px] min-w-[32px] py-1.5 px-1 rounded-xl border transition active:scale-95 cursor-pointer flex flex-col items-center justify-center leading-tight shadow-xs ${
+                <button data-kb-jamo="${ch}" class="flex-1 max-w-[82px] min-w-[34px] py-1.5 px-1 rounded-xl border transition active:scale-95 cursor-pointer flex flex-col items-center justify-center leading-tight shadow-xs ${
                   isV ? 'bg-[#e9f6f8] border-[#9ed3dc] hover:bg-[#d7eff3]' : 'bg-white border-[#f0d7df] hover:bg-[#fdebf0]'
                 }">
-                  <span class="text-[9px] text-[#6e5a63] font-mono self-end pr-0.5 leading-none">${k.q}</span>
+                  <span class="text-[10px] text-[#6e5a63] font-mono self-end pr-0.5 leading-none">${k.q}</span>
                   <span class="text-base sm:text-lg font-extrabold kr text-[#2b1d23] leading-tight">${ch}</span>
-                  <span class="text-[10px] sm:text-[11px] font-bold mt-0.5 px-1 rounded ${isV ? 'text-[#1e5f70] bg-white/70' : 'text-[#a83d5d] bg-[#fdebf0]/70'}">${vi}</span>
+                  <span class="text-xs sm:text-[13px] font-extrabold mt-0.5 px-1.5 py-0.5 rounded-md ${isV ? 'text-[#165363] bg-white/85' : 'text-[#9e2c51] bg-[#fdebf0]'}">${vi}</span>
                 </button>
               `;
             }).join('')}

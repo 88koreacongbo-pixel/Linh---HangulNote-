@@ -39,27 +39,46 @@ let toastRef = null;
 function parseAnyYouTubeUrl(raw) {
   const s = (raw || '').trim();
   if (!s) return null;
-  // Video ID from watch?v=, youtu.be/, shorts/, live/, embed/
-  const vidMatch = s.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([A-Za-z0-9_-]{11})/);
-  const listMatch = s.match(/[?&]list=([A-Za-z0-9_-]+)/);
-  if (vidMatch) {
-    return {
-      type: 'video',
-      id: vidMatch[1],
-      listId: listMatch ? listMatch[1] : '',
-      label: `YouTube (${vidMatch[1].slice(0, 6)}...)`
-    };
-  }
-  if (listMatch) {
-    return {
-      type: 'playlist',
-      id: listMatch[1],
-      listId: listMatch[1],
-      label: `Playlist (${listMatch[1].slice(0, 6)}...)`
-    };
-  }
+
+  // 1. Try URL API parsing for maximum reliability (handles m.youtube.com, music.youtube.com, &si=, etc.)
+  try {
+    const u = new URL(s.startsWith('http') ? s : `https://${s}`);
+    const host = u.hostname.replace(/^www\./, '').toLowerCase();
+    const listId = u.searchParams.get('list') || '';
+
+    if (host.includes('youtube.com') || host.includes('youtu.be') || host.includes('youtube-nocookie.com')) {
+      let vid = u.searchParams.get('v') || '';
+      if (!vid && host === 'youtu.be') vid = u.pathname.replace(/^\//, '').split('/')[0];
+      if (!vid) {
+        const m = u.pathname.match(/\/(?:shorts|live|embed|v)\/([A-Za-z0-9_-]{11})/);
+        if (m) vid = m[1];
+      }
+      if (vid && vid.length >= 11) {
+        vid = vid.slice(0, 11);
+        return { type: 'youtube', id: vid, listId, rawUrl: s, label: `YouTube (${vid.slice(0, 6)}...)` };
+      }
+      if (listId) {
+        return { type: 'playlist', id: listId, listId, rawUrl: s, label: `Playlist (${listId.slice(0, 6)}...)` };
+      }
+    }
+
+    // 2. Google Drive video link
+    if (host.includes('drive.google.com')) {
+      const dm = u.pathname.match(/\/d\/([A-Za-z0-9_-]+)/);
+      if (dm) {
+        return { type: 'gdrive', id: dm[1], rawUrl: s, label: 'Google Drive Video' };
+      }
+    }
+
+    // 3. Facebook / TikTok / other video URL (fallback with external open button)
+    if (host.includes('facebook.com') || host.includes('fb.watch') || host.includes('tiktok.com')) {
+      return { type: 'external', id: s, rawUrl: s, label: host.includes('tiktok') ? 'TikTok Video' : 'Facebook Video' };
+    }
+  } catch {}
+
+  // 4. Bare 11-char YouTube Video ID
   if (/^[A-Za-z0-9_-]{11}$/.test(s)) {
-    return { type: 'video', id: s, listId: '', label: `YouTube (${s.slice(0, 6)}...)` };
+    return { type: 'youtube', id: s, listId: '', rawUrl: `https://www.youtube.com/watch?v=${s}`, label: `YouTube (${s.slice(0, 6)}...)` };
   }
   return null;
 }
@@ -67,10 +86,16 @@ function parseAnyYouTubeUrl(raw) {
 function getEmbedSrc(info) {
   if (!info) return '';
   if (info.type === 'playlist') {
-    return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(info.id)}`;
+    return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(info.id)}`;
   }
-  const listParam = info.listId ? `?list=${encodeURIComponent(info.listId)}` : '';
-  return `https://www.youtube.com/embed/${encodeURIComponent(info.id)}${listParam}`;
+  if (info.type === 'gdrive') {
+    return `https://drive.google.com/file/d/${encodeURIComponent(info.id)}/preview`;
+  }
+  if (info.type === 'youtube') {
+    const listParam = info.listId ? `?list=${encodeURIComponent(info.listId)}` : '';
+    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(info.id)}${listParam}`;
+  }
+  return '';
 }
 
 export function initStudyDock({ navigate, showToast }) {
@@ -150,14 +175,26 @@ function renderStudyDock() {
         <button id="sd-yt-play" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer shrink-0">▶ Phát</button>
       </div>
 
-      ${embedInfo ? `
-        <div class="aspect-video rounded-xl overflow-hidden border border-[#f0d7df] bg-black shadow-sm shrink-0">
-          <iframe class="w-full h-full" src="${getEmbedSrc(embedInfo)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      ${embedInfo ? (embedInfo.type === 'external' ? `
+        <div class="p-3 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs space-y-2">
+          <div class="font-bold text-[#ca6180]">🎬 ${embedInfo.label}</div>
+          <div class="text-[#6e5a63]">Facebook / TikTok chặn nhúng trực tiếp vào khung web. Bấm nút bên dưới để mở video ở cửa sổ nổi (Picture-in-Picture) rồi ghi chú ngay vào vở bên dưới nhé!</div>
+          <a href="${embedInfo.rawUrl}" target="_blank" rel="noopener" class="inline-block hn-btn-primary px-3 py-1.5 text-xs">↗️ Mở video ngay</a>
         </div>
       ` : `
+        <div class="space-y-1">
+          <div class="aspect-video rounded-xl overflow-hidden border border-[#f0d7df] bg-black shadow-sm shrink-0">
+            <iframe class="w-full h-full" src="${getEmbedSrc(embedInfo)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-[#6e5a63]">
+            <span>Nếu kênh tắt phát nhúng, bấm mở tab ngoài:</span>
+            <a href="${embedInfo.rawUrl}" target="_blank" rel="noopener" class="text-[#ca6180] font-bold hover:underline">↗️ Mở YouTube</a>
+          </div>
+        </div>
+      `) : `
         <div class="p-3 rounded-xl bg-[#e9f6f8] border border-[#9ed3dc] text-[11px] text-[#276874] space-y-1">
-          <div class="font-bold">📺 Dán link YouTube bất kỳ kênh nào để xem ngay tại đây!</div>
-          <div>Hỗ trợ mọi kênh: <strong>Hàn Quốc Sarang</strong>, <strong>Học nữa TOPIK</strong>, <strong>Running Man</strong>, vlog, shorts hoặc cả danh sách phát (Playlist).</div>
+          <div class="font-bold">📺 Dán link YouTube (bất kỳ kênh nào), Shorts, Playlist hoặc Google Drive!</div>
+          <div>Hỗ trợ: <strong>Hàn Quốc Sarang</strong>, <strong>Học nữa TOPIK</strong>, <strong>Running Man</strong>, vlog, shorts, playlist. Dán link rồi nhấn <strong>Enter</strong> hoặc bấm <strong>▶ Phát</strong>.</div>
         </div>
       `}
 
@@ -191,17 +228,20 @@ function renderStudyDock() {
     <div class="flex-1 flex flex-col min-h-0 space-y-2">
       <div class="flex items-center justify-between gap-2 shrink-0">
         <span class="text-xs font-extrabold text-[#ca6180]">📓 Vở ghi bài (Vừa xem vừa ghi)</span>
-        <div class="flex items-center gap-1">
-          <button id="sd-new-page" class="hn-btn-soft px-2 py-1 text-[11px] cursor-pointer">+ Trang mới</button>
-          <button id="sd-save-note" class="hn-btn-primary px-2.5 py-1 text-[11px] cursor-pointer">Lưu vở</button>
-        </div>
+        <button id="sd-save-note" class="hn-btn-primary px-2.5 py-1 text-[11px] cursor-pointer">Lưu vở</button>
+      </div>
+
+      <!-- Create Named Notebook Page -->
+      <div class="flex gap-1.5 shrink-0">
+        <input id="sd-new-page-name" type="text" placeholder="Đặt tên trang vở mới (VD: Bài 1 - Ngữ pháp 은/는)..." class="flex-1 px-2.5 py-1 text-xs border border-[#f0d7df] rounded-lg bg-white focus:outline-none focus:border-[#ca6180]" />
+        <button id="sd-new-page" class="hn-btn-soft px-2.5 py-1 text-[11px] cursor-pointer shrink-0">+ Tạo vở</button>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 shrink-0">
         <select id="sd-note-select" class="w-full px-2 py-1 text-xs font-semibold border border-[#f0d7df] rounded-lg bg-white">
           ${notes.map((n) => `<option value="${n.id}" ${n.id === activeNoteId ? 'selected' : ''}>📄 ${n.title}</option>`).join('')}
         </select>
-        ${currentNote ? `<input id="sd-note-title" type="text" value="${currentNote.title}" placeholder="Tiêu đề trang vở..." class="w-full px-2.5 py-1 text-xs font-bold border border-[#f0d7df] rounded-lg bg-white" />` : ''}
+        ${currentNote ? `<input id="sd-note-title" type="text" value="${currentNote.title}" placeholder="Đổi tên trang vở đang mở..." class="w-full px-2.5 py-1 text-xs font-bold border border-[#f0d7df] rounded-lg bg-white focus:outline-none focus:border-[#ca6180]" />` : ''}
       </div>
 
       ${currentNote ? `
@@ -248,16 +288,20 @@ function renderStudyDock() {
   panel.querySelectorAll('[data-sd-nav]').forEach((b) =>
     b.addEventListener('click', () => navigateRef?.(b.dataset.sdNav))
   );
-  panel.querySelector('#sd-yt-play')?.addEventListener('click', () => {
+  const playFromInput = () => {
     const raw = panel.querySelector('#sd-yt-url').value.trim();
     const parsed = parseAnyYouTubeUrl(raw);
-    if (!parsed) return toastRef?.('Hãy dán link YouTube hợp lệ (Video, Shorts, Live hoặc Playlist của bất kỳ kênh nào).', 'error');
+    if (!parsed) return toastRef?.('Không nhận diện được link video! Hãy dán link YouTube, Shorts, Playlist hoặc Google Drive.', 'error');
     embedInfo = parsed;
     if (!recentVideos.some((r) => r.id === parsed.id)) {
       recentVideos.unshift(parsed);
     }
-    toastRef?.('Đã phát video! Bạn có thể ghi chú ngay vào vở bên dưới.', 'success');
+    toastRef?.('Đã tải video thành công!', 'success');
     renderStudyDock();
+  };
+  panel.querySelector('#sd-yt-play')?.addEventListener('click', playFromInput);
+  panel.querySelector('#sd-yt-url')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); playFromInput(); }
   });
   panel.querySelectorAll('[data-rv-idx]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -269,15 +313,31 @@ function renderStudyDock() {
     activeNoteId = e.target.value;
     renderStudyDock();
   });
-  panel.querySelector('#sd-new-page')?.addEventListener('click', () => {
+  const createNamedPage = () => {
+    const nameInp = panel.querySelector('#sd-new-page-name');
+    const customTitle = nameInp?.value.trim() || `Vở ghi bài (${new Date().toISOString().slice(0, 10)})`;
     store.addNote({
-      title: `Vở ghi bài (${new Date().toISOString().slice(0, 10)})`,
+      title: customTitle,
       content: '• Từ mới:\n• Ngữ pháp:\n• Câu ví dụ:\n',
       tag: 'Vở ghi bài'
     });
     activeNoteId = store.state.notes[0].id;
-    toastRef?.('Đã tạo trang vở mới!', 'success');
+    toastRef?.(`Đã tạo trang vở "${customTitle}"!`, 'success');
     renderStudyDock();
+  };
+  panel.querySelector('#sd-new-page')?.addEventListener('click', createNamedPage);
+  panel.querySelector('#sd-new-page-name')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); createNamedPage(); }
+  });
+
+  // Live rename title & auto-save on blur
+  panel.querySelector('#sd-note-title')?.addEventListener('input', (e) => {
+    const n = store.state.notes.find((x) => x.id === activeNoteId);
+    if (!n) return;
+    n.title = e.target.value || 'Trang vở chưa đặt tên';
+    const opt = panel.querySelector(`#sd-note-select option[value="${activeNoteId}"]`);
+    if (opt) opt.textContent = `📄 ${n.title}`;
+    store.save();
   });
 
   // Auto-save on blur & explicit Save button

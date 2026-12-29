@@ -4,10 +4,16 @@ import { store } from './store.js';
 import { analyzePhonetics, extractKoreanRoot } from './phonetics.js';
 import { HANJA_DB } from './data.js';
 
-const MODEL_FALLBACK_CHAIN = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+const MODEL_FALLBACK_CHAIN = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-1.5-flash'
+];
 
 export function hasGeminiKey() {
-  return Boolean(store.state.settings.geminiApiKey && store.state.settings.geminiApiKey.trim().length > 10);
+  return Boolean(store.state.settings.geminiApiKey && store.state.settings.geminiApiKey.replace(/\s+/g, '').length > 10);
 }
 
 function extractJsonFromText(text) {
@@ -29,8 +35,8 @@ async function sleep(ms) {
 }
 
 async function callGemini(prompt, systemInstruction = '', expectJson = false) {
-  const apiKey = (store.state.settings.geminiApiKey || '').trim();
-  if (!apiKey) throw new Error('Chưa nhập Gemini API Key.');
+  const apiKey = (store.state.settings.geminiApiKey || '').replace(/\s+/g, '');
+  if (!apiKey) throw new Error('Chưa nhập Gemini API Key! Bấm ⚙️ Cài đặt góc trên phải để dán API Key miễn phí từ aistudio.google.com.');
 
   const preferred = store.state.settings.geminiModel || 'gemini-2.5-flash';
   const modelsToTry = [preferred, ...MODEL_FALLBACK_CHAIN.filter((m) => m !== preferred)];
@@ -38,42 +44,49 @@ async function callGemini(prompt, systemInstruction = '', expectJson = false) {
 
   for (const model of modelsToTry) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const body = {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.4,
-        ...(expectJson ? { responseMimeType: 'application/json' } : {})
+
+    const buildBody = (useJsonMime) => {
+      const b = {
+        contents: [{ role: 'user', parts: [{ text: expectJson && !useJsonMime ? `${prompt}\n\nCHỈ TRẢ VỀ JSON HỢP LỆ, KHÔNG THÊM CHỮ NGOÀI JSON.` : prompt }] }],
+        generationConfig: {
+          temperature: 0.4,
+          ...(useJsonMime ? { responseMimeType: 'application/json' } : {})
+        }
+      };
+      if (systemInstruction) {
+        b.systemInstruction = { parts: [{ text: systemInstruction }] };
       }
+      return b;
     };
-    if (systemInstruction) {
-      body.systemInstruction = { parts: [{ text: systemInstruction }] };
-    }
 
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
+        const useMime = expectJson && attempt === 0;
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
+          body: JSON.stringify(buildBody(useMime))
         });
 
         if (res.status === 400 || res.status === 403) {
           const errText = await res.text();
-          if (errText.toLowerCase().includes('api key')) {
-            throw new Error('Gemini API Key không hợp lệ hoặc đã bị thu hồi. Hãy kiểm tra lại tại aistudio.google.com.');
+          if (errText.toLowerCase().includes('api key') || errText.toLowerCase().includes('api_key_invalid')) {
+            throw new Error('Gemini API Key không hợp lệ hoặc đã bị thu hồi. Hãy tạo Key mới miễn phí tại aistudio.google.com/apikey.');
           }
-          // Try next model if 400 is model-specific
-          lastError = new Error(`Model ${model} báo lỗi ${res.status}`);
+          if (expectJson && attempt === 0) {
+            continue; // Retry same model without responseMimeType
+          }
+          lastError = new Error(`Model ${model} từ chối yêu cầu (${res.status}).`);
           break;
         }
 
         if (res.status === 404) {
-          lastError = new Error(`Model ${model} không khả dụng (404), đang tự chuyển model dự phòng...`);
+          lastError = new Error(`Model ${model} không khả dụng (404).`);
           break;
         }
 
         if (res.status === 429 || res.status === 503) {
-          lastError = new Error(`Gemini đang bận hoặc chạm giới hạn tốc độ (${res.status}).`);
+          lastError = new Error(`Gemini đang quá tải hoặc chạm giới hạn miễn phí (${res.status}).`);
           if (attempt === 0) {
             await sleep(1200);
             continue;
@@ -97,12 +110,34 @@ async function callGemini(prompt, systemInstruction = '', expectJson = false) {
       } catch (err) {
         lastError = err;
         if (err.message.includes('API Key không hợp lệ')) throw err;
-        if (attempt === 0) await sleep(800);
+        if (attempt === 0) await sleep(700);
       }
     }
   }
 
-  throw lastError || new Error('Không thể kết nối Gemini API lúc này.');
+  throw lastError || new Error('Không thể kết nối Gemini API lúc này. Kiểm tra lại mạng và API Key trong Cài đặt.');
+}
+
+// Generate a complete 3-page GoodNotes-style Korean TOPIK Reading Lesson
+export async function generateTopikReadingLessonAI(levelLabel = 'TOPIK I (Cấp 1–2)', topic = 'Đời sống hằng ngày') {
+  if (!hasGeminiKey()) {
+    throw new Error('Hãy dán Gemini API Key (miễn phí tại aistudio.google.com) vào ⚙️ Cài đặt để AI tự tạo bài đọc TOPIK mới!');
+  }
+  return await callGemini(
+    `Tạo 1 bài luyện đọc tiếng Hàn chuẩn ${levelLabel} về chủ đề "${topic}" theo cấu trúc 3 trang (Trang 1: Đoạn văn 4–6 câu tự nhiên; Trang 2: 4 câu hỏi đọc hiểu A/B/C/D bằng tiếng Hàn; Trang 3: Từ vựng trọng tâm & bản dịch tiếng Việt).
+Trả về JSON:
+{
+  "title": "Tiêu đề bài đọc (Việt + Hàn)",
+  "level": "${levelLabel}",
+  "lines": [{"kr": "câu 1 tiếng Hàn", "vi": "dịch câu 1 tiếng Việt"}],
+  "questions": [
+    {"q": "Câu hỏi tiếng Hàn", "qVi": "dịch câu hỏi", "options": ["A", "B", "C", "D"], "answer": 0, "explain": "giải thích tiếng Việt"}
+  ],
+  "keyVocab": [{"kr": "từ mới", "vi": "nghĩa tiếng Việt"}]
+}`,
+    'Bạn là giáo viên luyện thi TOPIK tạo bài đọc chuẩn trình độ cho người Việt.',
+    true
+  );
 }
 
 export async function testGeminiConnection() {
