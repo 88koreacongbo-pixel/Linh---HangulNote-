@@ -4,8 +4,9 @@
 // Trang 3: Đáp án, Giải thích, Từ vựng trọng tâm & In/Xuất PDF 3 trang cho GoodNotes + AI tạo bài đọc mới!
 
 import { READING_PASSAGES } from '../data_extra.js';
-import { analyzePhonetics, isHangulSyllable } from '../phonetics.js';
+import { analyzePhonetics } from '../phonetics.js';
 import { speakKorean, startKoreanRecognition, generateTopikReadingLessonAI } from '../ai.js';
+import { evaluateReadingSpeech, renderIntonationAndPhoneticsHTML, renderGrammarAndVocabAnalysisHTML } from '../reading_analyzer.js';
 import { store } from '../store.js';
 
 let customReadings = []; // AI-generated 3-page TOPIK readings in session
@@ -13,11 +14,14 @@ let selectedPassageId = READING_PASSAGES[0].id;
 let activePage = 1; // 1 (Bài đọc) | 2 (Câu hỏi TOPIK) | 3 (Đáp án & Từ mới)
 let toolMode = 'lookup'; // 'lookup' (Chạm tra từ) | 'highlight' (Bút dạ quang vàng kiểu GoodNotes)
 let highlightedWords = new Set();
-let showVi = false; // Default OFF on Page 1 like GoodNotes method to train real reading!
+let showVi = false;
 let showPh = false;
 let readRate = 0.88;
 let activeLineIdx = 0;
+let gradeScope = 'sentence'; // 'sentence' (Chấm từng câu) | 'passage' (Chấm CẢ ĐOẠN)
 let isListeningMic = false;
+let activeMicHandle = null;
+let liveInterim = '';
 let lineResults = {};
 let quizAnswers = {};
 let aiGenLoading = false;
@@ -64,9 +68,10 @@ function renderGoodNotesKoreanText(text) {
 export function renderReading(container, ctx) {
   const allPassages = [...customReadings, ...READING_PASSAGES].map(enrichPassage);
   const passage = allPassages.find((p) => p.id === selectedPassageId) || allPassages[0];
+  const fullKr = passage.lines.map((l) => l.kr).join(' ');
   const line = passage.lines[activeLineIdx] || passage.lines[0];
-  const ph = analyzePhonetics(line.kr);
-  const resKey = `${passage.id}-${activeLineIdx}`;
+  const targetSpeechText = gradeScope === 'passage' ? fullKr : line.kr;
+  const resKey = gradeScope === 'passage' ? `${passage.id}-full` : `${passage.id}-${activeLineIdx}`;
   const currentRes = lineResults[resKey];
 
   container.innerHTML = `
@@ -159,24 +164,43 @@ export function renderReading(container, ctx) {
               </div>
             </div>
 
-            <!-- Read Aloud & Pronunciation Grader for Selected Line -->
-            <div class="p-4 rounded-2xl bg-[#f4f7f7] border border-[#e1ebea] space-y-2.5">
+            <!-- Read Aloud & Pronunciation Grader (Sentence OR Full Passage + Intonation + Phonetics) -->
+            <div class="p-4 rounded-2xl bg-[#f4f7f7] border border-[#e1ebea] space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-bold text-[#15535e]">🎤 Luyện đọc theo Câu ${activeLineIdx + 1} (Chấm từng âm tiết)</span>
+                <div class="flex items-center gap-1.5">
+                  <button data-rd-scope="sentence" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${gradeScope === 'sentence' ? 'bg-[#15535e] text-white' : 'bg-white border border-[#e1ebea] text-[#607377]'}">Chấm từng câu (Câu ${activeLineIdx + 1})</button>
+                  <button data-rd-scope="passage" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${gradeScope === 'passage' ? 'bg-[#15535e] text-white' : 'bg-white border border-[#e1ebea] text-[#607377]'}">Chấm CẢ ĐOẠN (${passage.lines.length} câu)</button>
+                </div>
                 <div class="flex gap-1.5">
-                  <button id="rd-listen-line" class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">🔊 Nghe câu ${activeLineIdx + 1}</button>
+                  <button id="rd-listen-line" class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">🔊 Nghe mẫu</button>
                   <button id="rd-mic-line" class="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${isListeningMic ? 'bg-[#a83d5d] text-white recording-pulse' : 'hn-btn-primary'}">
-                    ${isListeningMic ? 'Đang nghe bạn đọc...' : '🎤 Đọc theo & Chấm điểm'}
+                    ${isListeningMic ? '⏹ Dừng thu âm' : '🎤 Đọc theo & Chấm điểm'}
                   </button>
                 </div>
               </div>
+
+              ${isListeningMic ? `<div class="p-2.5 rounded-xl bg-white border border-[#fcb7c7] text-xs text-[#ca6180] font-semibold">🎙️ Đang nghe giọng tiếng Hàn của bạn... ${liveInterim ? `<span class="kr text-[#2b1d23]">"${liveInterim}"</span>` : '(Hãy đọc rõ và bấm ⏹ Dừng khi xong)'}</div>` : ''}
+
+              <!-- Fallback dictation box for iOS Safari / manual testing -->
+              <div class="flex gap-1.5">
+                <input id="rd-dictate-fallback" type="text" placeholder="Nếu dùng iPhone Safari: bấm micro trên bàn phím iPhone đọc vào đây rồi bấm Chấm..." class="flex-1 px-2.5 py-1.5 text-xs kr border border-[#e1ebea] rounded-xl bg-white" />
+                <button id="rd-dictate-grade" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer shrink-0">Chấm đoạn này</button>
+              </div>
+
               ${currentRes ? `
-                <div class="p-3 rounded-xl bg-white border border-[#e1ebea] space-y-2 text-xs">
-                  <div class="flex justify-between font-bold"><span>Bạn đọc: <strong class="kr">"${currentRes.spoken}"</strong></span><span class="${currentRes.score >= 80 ? 'text-[#4c6b22]' : 'text-[#a83d5d]'}">Điểm: ${currentRes.score}/100</span></div>
-                  <div class="flex flex-wrap gap-1">${currentRes.syllables.map((s) => `<span class="px-1.5 py-0.5 rounded kr font-bold ${s.match ? 'badge-sage' : 'badge-rose'}">${s.char}</span>`).join('')}</div>
+                <div class="p-3.5 rounded-xl bg-white border border-[#e1ebea] space-y-3 text-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span>Bạn đã đọc: <strong class="kr text-[#172b30]">"${currentRes.spoken}"</strong></span>
+                    <span class="px-2.5 py-0.5 rounded-full font-extrabold ${currentRes.score >= 80 ? 'badge-sage' : 'badge-rose'}">Điểm: ${currentRes.score}/100</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1">${currentRes.syllables.slice(0, 60).map((s) => `<span class="px-1.5 py-0.5 rounded kr font-bold ${s.match ? 'badge-sage' : 'badge-rose'}">${s.char}</span>`).join('')}</div>
+                  ${renderIntonationAndPhoneticsHTML(currentRes)}
                 </div>
               ` : ''}
             </div>
+
+            <!-- Applied Grammar & Learned Vocab Analysis for the Entire Passage -->
+            ${renderGrammarAndVocabAnalysisHTML(fullKr)}
           </div>
         ` : activePage === 2 ? `
           <!-- PAGE 2: TOPIK Reading Comprehension Questions (Korean) -->
@@ -283,29 +307,55 @@ export function renderReading(container, ctx) {
       renderReading(container, ctx);
     })
   );
-  document.getElementById('rd-play-full')?.addEventListener('click', () =>
-    speakKorean(passage.lines.map((l) => l.kr).join(' '), readRate)
+  container.querySelectorAll('[data-rd-scope]').forEach((b) =>
+    b.addEventListener('click', () => {
+      gradeScope = b.dataset.rdScope;
+      renderReading(container, ctx);
+    })
   );
-  document.getElementById('rd-listen-line')?.addEventListener('click', () => speakKorean(line.kr, readRate));
-  document.getElementById('rd-mic-line')?.addEventListener('click', () => {
-    if (isListeningMic) return;
-    isListeningMic = true;
+  document.getElementById('rd-play-full')?.addEventListener('click', () => speakKorean(fullKr, readRate));
+  document.getElementById('rd-listen-line')?.addEventListener('click', () => speakKorean(targetSpeechText, readRate));
+  document.getElementById('rd-dictate-grade')?.addEventListener('click', () => {
+    const val = document.getElementById('rd-dictate-fallback')?.value.trim();
+    if (!val) return ctx.showToast('Hãy nhập hoặc dùng mic bàn phím điện thoại đọc câu tiếng Hàn vào ô.', 'error');
+    lineResults[resKey] = evaluateReadingSpeech(targetSpeechText, val);
     renderReading(container, ctx);
-    startKoreanRecognition({
+  });
+  document.getElementById('rd-mic-line')?.addEventListener('click', () => {
+    if (isListeningMic) {
+      activeMicHandle?.stop();
+      isListeningMic = false;
+      renderReading(container, ctx);
+      return;
+    }
+    isListeningMic = true;
+    liveInterim = '';
+    renderReading(container, ctx);
+    activeMicHandle = startKoreanRecognition({
+      onInterim: (txt) => {
+        liveInterim = txt;
+        renderReading(container, ctx);
+      },
       onResult: (spoken) => {
-        const targetChars = Array.from(line.kr).filter(isHangulSyllable);
-        const spokenChars = Array.from(spoken).filter(isHangulSyllable);
-        const spokenSet = new Set(spokenChars);
-        let hits = 0;
-        const syllables = targetChars.map((ch, idx) => {
-          const match = spokenChars[idx] === ch || spokenSet.has(ch);
-          if (match) hits += 1;
-          return { char: ch, match };
-        });
-        lineResults[resKey] = { spoken, score: targetChars.length ? Math.round((hits / targetChars.length) * 100) : 0, syllables };
+        const evaluated = evaluateReadingSpeech(targetSpeechText, spoken);
+        lineResults[resKey] = evaluated;
+        if (evaluated.score < 75) {
+          store.logError({
+            skill: 'Phát âm & Biến âm',
+            prompt: `Đọc theo (${gradeScope === 'passage' ? 'Cả đoạn' : 'Câu ' + (activeLineIdx + 1)}): ${targetSpeechText.slice(0, 80)}`,
+            userAnswer: spoken,
+            correctAnswer: `[${evaluated.phonetic.slice(0, 80)}]`,
+            explanation: evaluated.phoneticTip,
+            source: passage.title
+          });
+        }
       },
       onError: (m) => ctx.showToast(m, 'error'),
-      onEnd: () => { isListeningMic = false; renderReading(container, ctx); }
+      onEnd: () => {
+        isListeningMic = false;
+        activeMicHandle = null;
+        renderReading(container, ctx);
+      }
     });
   });
 

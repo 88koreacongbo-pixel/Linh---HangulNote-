@@ -4,6 +4,7 @@ import { SEOUL_K1_LECTURES, SEOUL_K1_META } from '../seoul_k1_lectures.js';
 import { SEOUL_K1_DEEP_DATA } from '../seoul_k1_summary.js';
 import { generateVideoSegmentDrillAI, speakKorean, startKoreanRecognition, gradeSentenceAI } from '../ai.js';
 import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
+import { evaluateReadingSpeech, renderIntonationAndPhoneticsHTML, renderGrammarAndVocabAnalysisHTML } from '../reading_analyzer.js';
 import { store } from '../store.js';
 
 let selectedId = SEOUL_K1_LECTURES[0].id;
@@ -14,7 +15,9 @@ let reviewAnswers = {};
 let reviewTab = 'quiz'; // 'quiz' | 'reading' | 'writing'
 let readShowVi = false;
 let readPicked = {};
-let readMicText = '';
+let readSpeechEval = null;
+let k1MicActive = false;
+let k1MicHandle = null;
 let writeTransVal = '';
 let writeTransChecked = false;
 let writeFreeVal = '';
@@ -275,7 +278,7 @@ export function renderSeoulK1(container, ctx) {
                   <span class="text-xs font-bold text-[#15535e]">📖 Đoạn đọc ôn tập ${lec.session} (Chạm từ để tra)</span>
                   <div class="flex gap-1.5">
                     <button id="k1-read-play" class="hn-btn-soft px-3 py-1 text-xs cursor-pointer">🔊 Nghe đọc mẫu</button>
-                    <button id="k1-read-mic" class="hn-btn-outline px-3 py-1 text-xs cursor-pointer">🎤 Đọc theo</button>
+                    <button id="k1-read-mic" class="px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${k1MicActive ? 'bg-[#a83d5d] text-white recording-pulse' : 'hn-btn-primary'}">${k1MicActive ? '⏹ Dừng thu' : '🎤 Đọc cả đoạn & Chấm điểm'}</button>
                     <button id="k1-read-vi" class="hn-btn-outline px-2.5 py-1 text-xs cursor-pointer">${readShowVi ? '🙈 Ẩn dịch' : '🇻🇳 Dịch Việt'}</button>
                   </div>
                 </div>
@@ -284,7 +287,17 @@ export function renderSeoulK1(container, ctx) {
                   <div class="kr text-xs text-[#15535e]">[${analyzePhonetics(deep.reading.kr.replace(/\n/g, ' ')).phonetic}]</div>
                   ${readShowVi ? `<div class="text-xs text-[#607377] pt-1 border-t border-[#e1ebea]">🇻🇳 ${deep.reading.vi}</div>` : ''}
                 </div>
-                ${readMicText ? `<div class="p-2.5 rounded-xl badge-sage text-xs">🎤 Máy nghe được bạn đọc: <strong class="kr">"${readMicText}"</strong></div>` : ''}
+                ${readSpeechEval ? `
+                  <div class="p-3.5 rounded-xl bg-white border border-[#e1ebea] space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                      <span>Bạn đọc: <strong class="kr">"${readSpeechEval.spoken}"</strong></span>
+                      <span class="px-2.5 py-0.5 rounded-full font-extrabold ${readSpeechEval.score >= 80 ? 'badge-sage' : 'badge-rose'}">Điểm: ${readSpeechEval.score}/100</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1">${readSpeechEval.syllables.slice(0, 50).map((s) => `<span class="px-1.5 py-0.5 rounded kr font-bold ${s.match ? 'badge-sage' : 'badge-rose'}">${s.char}</span>`).join('')}</div>
+                    ${renderIntonationAndPhoneticsHTML(readSpeechEval)}
+                  </div>
+                ` : ''}
+                ${renderGrammarAndVocabAnalysisHTML(deep.reading.kr)}
                 <div class="p-4 rounded-xl border border-[#e1ebea] bg-white space-y-2">
                   <div class="font-bold text-sm kr text-[#172b30]">Câu hỏi đọc hiểu: ${deep.reading.q}</div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -476,9 +489,24 @@ export function renderSeoulK1(container, ctx) {
   document.getElementById('k1-read-play')?.addEventListener('click', () => speakKorean(deep.reading.kr, 0.88));
   document.getElementById('k1-read-vi')?.addEventListener('click', () => { readShowVi = !readShowVi; renderSeoulK1(container, ctx); });
   document.getElementById('k1-read-mic')?.addEventListener('click', () => {
-    startKoreanRecognition({
-      onResult: (t) => { readMicText = t; renderSeoulK1(container, ctx); },
-      onError: (m) => ctx.showToast(m, 'error')
+    if (k1MicActive) {
+      k1MicHandle?.stop();
+      k1MicActive = false;
+      renderSeoulK1(container, ctx);
+      return;
+    }
+    k1MicActive = true;
+    renderSeoulK1(container, ctx);
+    k1MicHandle = startKoreanRecognition({
+      onResult: (t) => {
+        readSpeechEval = evaluateReadingSpeech(deep.reading.kr.replace(/\n/g, ' '), t);
+      },
+      onError: (m) => ctx.showToast(m, 'error'),
+      onEnd: () => {
+        k1MicActive = false;
+        k1MicHandle = null;
+        renderSeoulK1(container, ctx);
+      }
     });
   });
   container.querySelectorAll('[data-k1-rans]').forEach((b) =>

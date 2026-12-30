@@ -691,23 +691,81 @@ export function speakKorean(text, rate = null) {
   window.speechSynthesis.speak(utter);
 }
 
-export function startKoreanRecognition({ onResult, onError, onEnd }) {
+export function startKoreanRecognition({ onInterim, onResult, onError, onEnd }) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
-    onError?.('Trình duyệt hiện tại chưa hỗ trợ nhận diện giọng nói (hãy dùng Chrome / Edge).');
+    onError?.('Trình duyệt này (như Safari iPhone) không hỗ trợ nhận diện giọng nói trực tiếp. Hãy dùng Chrome/Edge hoặc bấm ô nhập giọng nói của bàn phím điện thoại!');
     onEnd?.();
     return null;
   }
-  const recognition = new SpeechRecognition();
-  recognition.lang = 'ko-KR';
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
-  recognition.onresult = (e) => {
-    const transcript = e.results?.[0]?.[0]?.transcript || '';
-    onResult?.(transcript);
+
+  let recognition = null;
+  let stopped = false;
+  let finalTranscript = '';
+
+  const startRec = () => {
+    if (stopped) return;
+    try {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'ko-KR';
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (e) => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0]?.transcript || '';
+          if (e.results[i].isFinal) finalTranscript += t;
+          else interim += t;
+        }
+        if (interim) onInterim?.(finalTranscript + interim);
+      };
+
+      recognition.onerror = (e) => {
+        const errMap = {
+          'not-allowed': 'Chưa cấp quyền Micro! Bấm biểu tượng ổ khoá cạnh thanh địa chỉ → Cho phép Microphone rồi thử lại.',
+          'service-not-allowed': 'Trình duyệt chặn dịch vụ nhận diện giọng nói. Hãy mở bằng Chrome/Edge trên HTTPS hoặc localhost.',
+          'no-speech': 'Chưa nghe thấy tiếng Hàn — hãy nói to, rõ và sát micro hơn nhé!',
+          'audio-capture': 'Không tìm thấy micro trên thiết bị. Hãy kiểm tra tai nghe/micro của máy.',
+          'network': 'Lỗi mạng khi gửi giọng nói tới bộ nhận diện tiếng Hàn. Kiểm tra kết nối internet nhé!'
+        };
+        onError?.(errMap[e.error] || `Lỗi micro (${e.error}). Hãy thử lại bằng Chrome/Edge.`);
+      };
+
+      recognition.onend = () => {
+        if (finalTranscript.trim()) {
+          onResult?.(finalTranscript.trim());
+        }
+        onEnd?.();
+      };
+
+      recognition.start();
+    } catch (err) {
+      onError?.(`Không thể khởi động micro: ${err.message}`);
+      onEnd?.();
+    }
   };
-  recognition.onerror = (e) => onError?.(`Lỗi micro: ${e.error}`);
-  recognition.onend = () => onEnd?.();
-  recognition.start();
-  return recognition;
+
+  // Request mic permission cleanly first so Chrome/Android shows the native allow prompt
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then((stream) => {
+        stream.getTracks().forEach((t) => t.stop());
+        startRec();
+      })
+      .catch(() => {
+        onError?.('Bạn chưa cho phép quyền Micro! Hãy bấm biểu tượng ổ khoá cạnh URL → Cho phép Micro rồi bấm lại.');
+        onEnd?.();
+      });
+  } else {
+    startRec();
+  }
+
+  return {
+    stop: () => {
+      stopped = true;
+      try { recognition?.stop(); } catch {}
+    }
+  };
 }
