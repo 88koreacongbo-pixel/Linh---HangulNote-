@@ -4,8 +4,8 @@ import { SEOUL_K1_LECTURES, SEOUL_K1_META } from '../seoul_k1_lectures.js';
 import { store } from '../store.js';
 
 let selectedId = SEOUL_K1_LECTURES[0].id;
-let viewMode = 'both'; // 'both' (Video + Slide) | 'video' | 'slide'
-let showReviewPanel = false;
+let viewMode = 'video'; // 'video' | 'slide' | 'both' (lazy-loaded for fast mobile/desktop performance)
+let showReviewPanel = true;
 let reviewAnswers = {}; // { `${lecId}-${qIdx}`: pickedIdx }
 
 function getReviewQuestions(lec) {
@@ -102,7 +102,7 @@ export function renderSeoulK1(container, ctx) {
                 <div class="space-y-1.5">
                   <div class="text-xs font-bold text-[#15535e]">🎬 Video Record — ${lec.session}: ${lec.title}</div>
                   <div class="aspect-video rounded-2xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm">
-                    <iframe class="w-full h-full" src="${lec.videoEmbed}" allow="autoplay; fullscreen" allowfullscreen></iframe>
+                    <iframe class="w-full h-full" loading="lazy" src="${lec.videoEmbed}" allow="autoplay; fullscreen" allowfullscreen></iframe>
                   </div>
                 </div>
               ` : ''}
@@ -111,7 +111,7 @@ export function renderSeoulK1(container, ctx) {
                 <div class="space-y-1.5">
                   <div class="text-xs font-bold text-[#15535e]">📄 Slide bài giảng — ${lec.session}</div>
                   <div class="h-[440px] rounded-2xl overflow-hidden border border-[#e1ebea] bg-[#fdfbf7] shadow-sm">
-                    <iframe class="w-full h-full" src="${lec.slideEmbed}" allow="autoplay"></iframe>
+                    <iframe class="w-full h-full" loading="lazy" src="${lec.slideEmbed}" allow="autoplay"></iframe>
                   </div>
                 </div>
               ` : ''}
