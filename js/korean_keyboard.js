@@ -145,6 +145,8 @@ export function backspaceHangul(text) {
 let activeTargetInput = null;
 let shiftOn = false;
 let kbVisible = false;
+let kbPos = null; // { left, top } when dragged freely
+let kbSnap = 'left'; // 'left' | 'center' | 'right'
 
 export function initKoreanKeyboard() {
   // Track last focused text input or textarea across the whole app
@@ -161,8 +163,35 @@ export function initKoreanKeyboard() {
   if (!document.getElementById('kr-keyboard-dock')) {
     const dock = document.createElement('div');
     dock.id = 'kr-keyboard-dock';
-    dock.className = 'hidden fixed bottom-0 inset-x-0 z-50 bg-white/98 backdrop-blur border-t-2 border-[#fcb7c7] shadow-2xl px-2 sm:px-4 py-2.5';
+    dock.className = 'hidden fixed z-50 w-[96vw] max-w-[680px] bg-white/98 backdrop-blur border-2 border-[#fcb7c7] rounded-2xl shadow-2xl px-2.5 sm:px-3.5 py-2.5';
     document.body.appendChild(dock);
+  }
+}
+
+function applyKeyboardPosition(dock) {
+  if (!dock) return;
+  if (kbPos) {
+    dock.style.left = `${kbPos.left}px`;
+    dock.style.top = `${kbPos.top}px`;
+    dock.style.bottom = 'auto';
+    dock.style.right = 'auto';
+    dock.style.transform = 'none';
+    return;
+  }
+  dock.style.top = 'auto';
+  dock.style.bottom = '12px';
+  if (kbSnap === 'left') {
+    dock.style.left = '12px';
+    dock.style.right = 'auto';
+    dock.style.transform = 'none';
+  } else if (kbSnap === 'right') {
+    dock.style.left = 'auto';
+    dock.style.right = '12px';
+    dock.style.transform = 'none';
+  } else {
+    dock.style.left = '50%';
+    dock.style.right = 'auto';
+    dock.style.transform = 'translateX(-50%)';
   }
 }
 
@@ -171,7 +200,12 @@ export function toggleKoreanKeyboard(forceState = null) {
   const dock = document.getElementById('kr-keyboard-dock');
   if (!dock) return;
   if (kbVisible) {
+    // Auto-snap left if right Study Dock is open so it never covers the Notebook!
+    if (!kbPos && document.body.classList.contains('study-dock-open')) {
+      kbSnap = 'left';
+    }
     dock.classList.remove('hidden');
+    applyKeyboardPosition(dock);
     renderKeyboardUI();
   } else {
     dock.classList.add('hidden');
@@ -208,15 +242,19 @@ function renderKeyboardUI() {
   if (!dock) return;
 
   dock.innerHTML = `
-    <div class="max-w-4xl mx-auto space-y-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-extrabold text-[#ca6180]">⌨️ Bàn phím tiếng Hàn Online (Chữ Hàn + Phiên âm Tiếng Việt)</span>
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#fdfbf7] border border-[#f0d7df] text-[#6e5a63]">Trái: Phụ âm · Phải: Nguyên âm</span>
-        </div>
+    <div class="space-y-2">
+      <!-- Draggable Header Handle + Quick Position Snap Buttons -->
+      <div id="kb-drag-handle" class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#f0d7df] cursor-move select-none" title="Giữ và kéo thanh này để di chuyển bàn phím tới bất kỳ vị trí nào">
         <div class="flex items-center gap-1.5">
-          <input id="kb-scratch-input" type="text" placeholder="Ô gõ thử tiếng Hàn..." class="px-2.5 py-1 text-xs kr border border-[#f0d7df] rounded-lg w-40 sm:w-52 bg-[#fdfbf7]" />
-          <button id="kb-close-btn" class="hn-btn-outline px-2.5 py-1 text-xs cursor-pointer">Đóng ✕</button>
+          <span class="text-xs font-extrabold text-[#ca6180]">⠿ ⌨️ Bàn phím Hàn</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-[#f7ffe0] text-[#4c6b22] font-semibold">Kéo để di chuyển</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button data-kb-snap="left" class="px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${!kbPos && kbSnap === 'left' ? 'bg-[#ca6180] text-white border-[#ca6180]' : 'bg-white border-[#f0d7df] text-[#6e5a63]'}" title="Đặt bên trái (không che Vở ghi)">⬅️ Trái</button>
+          <button data-kb-snap="center" class="px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${!kbPos && kbSnap === 'center' ? 'bg-[#ca6180] text-white border-[#ca6180]' : 'bg-white border-[#f0d7df] text-[#6e5a63]'}" title="Đặt ở giữa">⬇️ Giữa</button>
+          <button data-kb-snap="right" class="px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${!kbPos && kbSnap === 'right' ? 'bg-[#ca6180] text-white border-[#ca6180]' : 'bg-white border-[#f0d7df] text-[#6e5a63]'}" title="Đặt bên phải">➡️ Phải</button>
+          <input id="kb-scratch-input" type="text" placeholder="Gõ thử..." class="px-2 py-0.5 text-xs kr border border-[#f0d7df] rounded-lg w-24 sm:w-32 bg-[#fdfbf7]" />
+          <button id="kb-close-btn" class="hn-btn-outline px-2 py-0.5 text-xs cursor-pointer">✕</button>
         </div>
       </div>
 
@@ -264,6 +302,58 @@ function renderKeyboardUI() {
   `;
 
   dock.querySelector('#kb-close-btn')?.addEventListener('click', () => toggleKoreanKeyboard(false));
+  dock.querySelectorAll('[data-kb-snap]').forEach((b) =>
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      kbPos = null;
+      kbSnap = b.dataset.kbSnap;
+      applyKeyboardPosition(dock);
+      renderKeyboardUI();
+    })
+  );
+
+  // Free Drag-and-Drop (Mouse + Touch) on the header handle
+  const handle = dock.querySelector('#kb-drag-handle');
+  if (handle) {
+    const startDrag = (clientX, clientY) => {
+      const rect = dock.getBoundingClientRect();
+      const offsetX = clientX - rect.left;
+      const offsetY = clientY - rect.top;
+      const onMove = (mx, my) => {
+        const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+        const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+        kbPos = {
+          left: Math.min(maxLeft, Math.max(8, mx - offsetX)),
+          top: Math.min(maxTop, Math.max(8, my - offsetY))
+        };
+        applyKeyboardPosition(dock);
+      };
+      const mouseMove = (ev) => onMove(ev.clientX, ev.clientY);
+      const touchMove = (ev) => {
+        if (ev.touches[0]) onMove(ev.touches[0].clientX, ev.touches[0].clientY);
+      };
+      const endDrag = () => {
+        window.removeEventListener('mousemove', mouseMove);
+        window.removeEventListener('mouseup', endDrag);
+        window.removeEventListener('touchmove', touchMove);
+        window.removeEventListener('touchend', endDrag);
+      };
+      window.addEventListener('mousemove', mouseMove);
+      window.addEventListener('mouseup', endDrag);
+      window.addEventListener('touchmove', touchMove, { passive: true });
+      window.addEventListener('touchend', endDrag);
+    };
+
+    handle.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button, input')) return;
+      e.preventDefault();
+      startDrag(e.clientX, e.clientY);
+    });
+    handle.addEventListener('touchstart', (e) => {
+      if (e.target.closest('button, input')) return;
+      if (e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+  }
   dock.querySelectorAll('[data-kb-jamo]').forEach((b) =>
     b.addEventListener('mousedown', (e) => {
       e.preventDefault();
