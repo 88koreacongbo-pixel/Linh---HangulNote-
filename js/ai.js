@@ -118,6 +118,107 @@ async function callGemini(prompt, systemInstruction = '', expectJson = false) {
   throw lastError || new Error('Không thể kết nối Gemini API lúc này. Kiểm tra lại mạng và API Key trong Cài đặt.');
 }
 
+// Generate a deep 8-15 question Mastery Drill for a specific video timestamp/segment
+export async function generateVideoSegmentDrillAI(lectureTitle, timestamp, segmentTopic, count = 10) {
+  if (hasGeminiKey()) {
+    const json = await callGemini(
+      `Người học đang xem bài giảng "${lectureTitle}"${timestamp ? ` ở đoạn ${timestamp}` : ''} về nội dung: "${segmentTopic}".
+Hãy tạo ${count} câu bài tập ôn tập chuyên sâu, đa dạng (trắc nghiệm chọn đáp án, chọn câu đúng/sai (O/X), điền tiểu từ/chia đuôi, biến âm, dịch nhanh) để học viên luyện ĐẾN LÚC THÀNH THẠO phần này.
+Trả về JSON:
+{
+  "segmentTitle": "Tiêu đề ngắn gọn cho bộ luyện tập",
+  "questions": [
+    {"q": "Câu hỏi rõ ràng", "options": ["A", "B", "C", "D"], "answer": 0, "explain": "Giải thích chi tiết bằng tiếng Việt"}
+  ]
+}`,
+      'Bạn là gia sư tiếng Hàn tạo bài tập khoan sâu (mastery drill) bám sát đúng đoạn bài giảng, không lặp câu.',
+      true
+    );
+    if (Array.isArray(json?.questions) && json.questions.length) {
+      return { source: 'gemini', segmentTitle: json.segmentTitle || segmentTopic, questions: json.questions };
+    }
+  }
+
+  // Rich offline mastery bank tailored by topic keywords
+  const topicLower = (segmentTopic + ' ' + lectureTitle).toLowerCase();
+  const bank = [];
+
+  if (topicLower.includes('nguyên âm') || topicLower.includes('phụ âm') || topicLower.includes('hangeul')) {
+    bank.push(
+      { q: 'Nguyên âm nào đọc tròn môi là "ô"?', options: ['ㅓ', 'ㅗ', 'ㅜ', 'ㅡ'], answer: 1, explain: 'ㅗ = ô (tròn môi), ㅓ = ơ (mở dọc).' },
+      { q: 'Nguyên âm ghép ㅘ được tạo từ cặp nào?', options: ['ㅗ + ㅏ', 'ㅜ + ㅓ', 'ㅗ + ㅣ', 'ㅡ + ㅣ'], answer: 0, explain: 'ㅗ + ㅏ = ㅘ (oa).' },
+      { q: 'Nguyên âm ghép ㅝ đọc là gì?', options: ['oa', 'uơ', 'uê', 'ưi'], answer: 1, explain: 'ㅜ + ㅓ = ㅝ (uơ).' },
+      { q: 'Nguyên âm ㅢ được ghép từ:', options: ['ㅡ + ㅣ', 'ㅗ + ㅣ', 'ㅜ + ㅣ', 'ㅏ + ㅣ'], answer: 0, explain: 'ㅡ + ㅣ = ㅢ (ưi).' },
+      { q: 'Nhóm phụ âm BẬT HƠI gồm những chữ nào?', options: ['ㄱ ㄷ ㅂ ㅈ', 'ㄲ ㄸ ㅃ ㅉ', 'ㅋ ㅌ ㅍ ㅊ', 'ㄴ ㄹ ㅁ ㅇ'], answer: 2, explain: 'ㅋ, ㅌ, ㅍ, ㅊ là phụ âm bật hơi.' },
+      { q: 'Nhóm phụ âm CĂNG gồm những chữ nào?', options: ['ㄲ ㄸ ㅃ ㅆ ㅉ', 'ㅋ ㅌ ㅍ ㅊ', 'ㄱ ㄴ ㄷ ㄹ', 'ㅁ ㅂ ㅅ ㅇ'], answer: 0, explain: '5 phụ âm căng: ㄲ, ㄸ, ㅃ, ㅆ, ㅉ.' },
+      { q: 'Phụ âm cuối (받침) trong tiếng Hàn quy về mấy âm đại diện?', options: ['5 âm', '7 âm (ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅇ)', '9 âm', '14 âm'], answer: 1, explain: 'Chỉ có 7 âm đại diện ở vị trí patchim.' },
+      { q: 'Chữ "꽃" (hoa) khi đứng một mình đọc theo âm cuối đại diện nào?', options: ['ㄱ', 'ㄷ ([꼳])', 'ㅂ', 'ㅇ'], answer: 1, explain: 'ㅊ ở cuối quy về ㄷ → [꼳].' },
+      { q: 'Chữ "부엌" (nhà bếp) đọc là:', options: ['[부억]', '[부엍]', '[부업]', '[부얼]'], answer: 0, explain: 'ㅋ ở cuối quy về ㄱ → [부억].' },
+      { q: 'Chữ "앞" (phía trước) đọc là:', options: ['[악]', '[앋]', '[압]', '[암]'], answer: 2, explain: 'ㅍ ở cuối quy về ㅂ → [압].' }
+    );
+  } else if (topicLower.includes('phát âm') || topicLower.includes('biến âm')) {
+    bank.push(
+      { q: 'Nối âm: "한국어" đọc là gì?', options: ['[한국어]', '[한구거]', '[한궁어]', '[한구어]'], answer: 1, explain: 'ㄱ nối sang 어 → [한구거].' },
+      { q: 'Mũi hoá: "한국말" đọc là gì?', options: ['[한국말]', '[한구말]', '[한궁말]', '[한군말]'], answer: 2, explain: 'ㄱ + ㅁ → ㅇ + ㅁ → [한궁말].' },
+      { q: 'Vòm hoá: "같이" đọc là gì?', options: ['[가티]', '[가치]', '[가지]', '[가시]'], answer: 1, explain: 'ㅌ + 이 → 치 → [가치].' },
+      { q: 'Căng hoá: "학교" đọc là gì?', options: ['[학교]', '[학꾜]', '[항교]', '[하꾜]'], answer: 1, explain: 'ㄱ + ㄱ → [학꾜].' },
+      { q: 'Căng hoá: "식당" đọc là gì?', options: ['[식당]', '[식땅]', '[싱당]', '[시땅]'], answer: 1, explain: 'ㄱ + ㄷ → [식땅].' },
+      { q: 'Bật hơi hoá: "좋다" đọc là gì?', options: ['[조다]', '[조타]', '[종다]', '[좋타]'], answer: 1, explain: 'ㅎ + ㄷ → ㅌ → [조타].' },
+      { q: 'Lỏng hoá: "연락" đọc là gì?', options: ['[연락]', '[연낙]', '[열락]', '[여락]'], answer: 2, explain: 'ㄴ + ㄹ → ㄹ + ㄹ → [열락].' },
+      { q: 'Mũi hoá: "국물" đọc là gì?', options: ['[국물]', '[궁물]', '[구물]', '[군물]'], answer: 1, explain: 'ㄱ + ㅁ → ㅇ + ㅁ → [궁물].' },
+      { q: 'Mũi hoá: "작년" đọc là gì?', options: ['[작년]', '[장년]', '[잔년]', '[자년]'], answer: 1, explain: 'ㄱ + ㄴ → ㅇ + ㄴ → [장년].' },
+      { q: 'Thêm âm ㄴ + Lỏng hoá: "서울역" đọc là gì?', options: ['[서울역]', '[서울억]', '[서울력]', '[서우력]'], answer: 2, explain: '서울역 → [서울력].' }
+    );
+  } else if (topicLower.includes('nhà hàng') || topicLower.includes('cửa hàng') || topicLower.includes('số đếm') || topicLower.includes('đơn vị')) {
+    bank.push(
+      { q: 'Đơn vị đếm ly cà phê / cốc nước là:', options: ['명', '권', '잔', '병'], answer: 2, explain: '잔 = ly/cốc (커피 한 잔).' },
+      { q: 'Đơn vị đếm chai nước / chai bia là:', options: ['병', '잔', '개', '마리'], answer: 0, explain: '병 = chai (물 두 병).' },
+      { q: 'Đơn vị đếm bát cơm / tô canh là:', options: ['그릇', '권', '대', '장'], answer: 0, explain: '그릇 = bát/tô (비빔밥 한 그릇).' },
+      { q: 'Cách nói "1 quả táo" chuẩn là:', options: ['사과 하나 개', '사과 한 개', '사과 일 개', '사과 한 명'], answer: 1, explain: '하나 rút gọn thành 한 trước đơn vị đếm.' },
+      { q: 'Cách nói "2 ly cà phê" chuẩn là:', options: ['커피 둘 잔', '커피 두 잔', '커피 이 잔', '커피 두 개'], answer: 1, explain: '둘 → 두 + 잔 = 커피 두 잔.' },
+      { q: 'Cách nói "3 người" chuẩn là:', options: ['셋 명', '세 명', '삼 명', '세 개'], answer: 1, explain: '셋 → 세 + 명 = 세 명.' },
+      { q: 'Cách nói "4 quyển sách" chuẩn là:', options: ['넷 권', '네 권', '사 권', '네 개'], answer: 1, explain: '넷 → 네 + 권 = 네 권.' },
+      { q: 'Hỏi giá tiền "Cái này bao nhiêu tiền?" nói là:', options: ['이거 어디예요?', '이거 얼마예요?', '이거 누구예요?', '이거 뭐예요?'], answer: 1, explain: '얼마예요? = Bao nhiêu tiền?' },
+      { q: 'Yêu cầu lịch sự "Cho tôi một phần Bulgogi":', options: ['불고기 일인분 주세요.', '불고기 일인분 있어요.', '불고기 일인분 가요.', '불고기 일인분 해요.'], answer: 0, explain: 'N + 주세요 = Hãy cho tôi N.' },
+      { q: 'Đơn vị đếm tờ giấy / vé xem phim là:', options: ['장', '대', '켤레', '벌'], answer: 0, explain: '표 두 장 = 2 tấm vé.' }
+    );
+  } else if (topicLower.includes('ngày') || topicLower.includes('thứ') || topicLower.includes('tương lai')) {
+    bank.push(
+      { q: 'Thứ Hai trong tiếng Hàn là:', options: ['월요일', '화요일', '수요일', '목요일'], answer: 0, explain: '월요일 = Thứ Hai.' },
+      { q: 'Thứ Năm trong tiếng Hàn là:', options: ['화요일', '수요일', '목요일', '금요일'], answer: 2, explain: '목요일 = Thứ Năm.' },
+      { q: 'Thứ Bảy trong tiếng Hàn là:', options: ['금요일', '토요일', '일요일', '월요일'], answer: 1, explain: '토요일 = Thứ Bảy.' },
+      { q: 'Tháng 6 đọc đặc biệt là:', options: ['육월', '유월', '육얼', '오월'], answer: 1, explain: '6월 = 유월 (bỏ ㄱ).' },
+      { q: 'Tháng 10 đọc đặc biệt là:', options: ['십월', '시월', '십얼', '구월'], answer: 1, explain: '10월 = 시월 (bỏ ㅂ).' },
+      { q: 'Thì tương lai -(으)ㄹ 거예요 của "가다" là:', options: ['갈 거예요', '가을 거예요', '갔어요', '가요'], answer: 0, explain: '가다 không patchim + ㄹ 거예요 → 갈 거예요.' },
+      { q: 'Thì tương lai của "먹다" là:', options: ['먹ㄹ 거예요', '먹을 거예요', '먹어요', '먹었어요'], answer: 1, explain: '먹다 có patchim + 을 거예요 → 먹을 거예요.' },
+      { q: 'Thì tương lai của "만들다" (patchim ㄹ) là:', options: ['만들을 거예요', '만들 거예요', '만드을 거예요', '만들었어요'], answer: 1, explain: 'Patchim ㄹ chỉ cộng 거예요 → 만들 거예요.' },
+      { q: 'Điền tiểu từ thời gian: "토요일___ 친구를 만날 거예요."', options: ['에', '에서', '을', '이'], answer: 0, explain: 'Mốc thời gian (thứ/ngày/giờ) đi với tiểu từ 에.' },
+      { q: 'Từ nào KHÔNG gắn tiểu từ 에?', options: ['오늘 (hôm nay)', '토요일 (thứ Bảy)', '오전 9시 (9h sáng)', '5월 5일 (ngày 5/5)'], answer: 0, explain: '어제, 오늘, 내일, 모레 KHÔNG dùng tiểu từ 에!' }
+    );
+  } else {
+    // General core Seoul K1 grammar/vocab mastery bank
+    bank.push(
+      { q: 'Điền đúng: "저는 베트남 사람___." (Lịch sự)', options: ['이에요', '예요', '은', '가'], answer: 0, explain: '사람 có patchim ㅁ → 이에요.' },
+      { q: 'Điền đúng: "제 친구는 의사___." (Lịch sự)', options: ['이에요', '예요', '입니다', '입니까'], answer: 1, explain: '의사 không patchim → 예요.' },
+      { q: 'Phủ định đúng của "학생이에요" là:', options: ['학생 아니에요', '학생이 아니에요', '학생가 아니에요', '학생은 아니에요'], answer: 1, explain: 'N + 이/가 아니에요.' },
+      { q: 'Điền đúng: "누가 왔어요? — 민수 씨___ 왔어요."', options: ['은', '는', '이', '가'], answer: 3, explain: 'Nhấn mạnh chủ ngữ trả lời "Ai?" → 가.' },
+      { q: 'Điền đúng: "사과___ 싸요. 포도___ 비싸요." (Đối chiếu)', options: ['가 / 가', '는 / 는', '이 / 가', '을 / 를'], answer: 1, explain: 'So sánh đối chiếu 2 vế dùng 은/는.' },
+      { q: 'Điền đúng: "지금 도서관___ 있어요." (Vị trí tĩnh)', options: ['에', '에서', '을', '으로'], answer: 0, explain: 'Địa điểm tĩnh + 에 + 있다.' },
+      { q: 'Điền đúng: "도서관___ 한국어를 공부해요." (Hành động)', options: ['에', '에서', '이', '은'], answer: 1, explain: 'Hành động diễn ra tại địa điểm dùng 에서.' },
+      { q: 'Chia đuôi -아/어요 của "보다" (xem):', options: ['보아요', '봐요', '보어요', '뵈요'], answer: 1, explain: '보 + 아요 rút gọn → 봐요.' },
+      { q: 'Chia đuôi -아/어요 của "마시다" (uống):', options: ['마시아요', '마셔요', '마사요', '마시어요'], answer: 1, explain: '마시 + 어요 rút gọn → 마셔요.' },
+      { q: 'Điền tiểu từ tân ngữ: "카페에서 커피___ 마셔요."', options: ['을', '를', '이', '가'], answer: 1, explain: '커피 không patchim → 를.' }
+    );
+  }
+
+  const shuffled = [...bank].sort(() => Math.random() - 0.5).slice(0, Math.min(count, bank.length));
+  return {
+    source: 'offline',
+    segmentTitle: `${segmentTopic}${timestamp ? ` (${timestamp})` : ''}`,
+    questions: shuffled
+  };
+}
+
 // Generate a complete 3-page GoodNotes-style Korean TOPIK Reading Lesson
 export async function generateTopikReadingLessonAI(levelLabel = 'TOPIK I (Cấp 1–2)', topic = 'Đời sống hằng ngày') {
   if (!hasGeminiKey()) {

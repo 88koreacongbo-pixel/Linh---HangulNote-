@@ -1,12 +1,21 @@
 // View: Bài giảng Seoul K1 (Nhúng trực tiếp Video Record & Slide PDF từ Google Sheet + Bài tập ôn tập theo từng buổi)
 
 import { SEOUL_K1_LECTURES, SEOUL_K1_META } from '../seoul_k1_lectures.js';
+import { generateVideoSegmentDrillAI } from '../ai.js';
 import { store } from '../store.js';
 
 let selectedId = SEOUL_K1_LECTURES[0].id;
 let viewMode = 'video'; // 'video' | 'slide' | 'both' (lazy-loaded for fast mobile/desktop performance)
 let showReviewPanel = true;
 let reviewAnswers = {}; // { `${lecId}-${qIdx}`: pickedIdx }
+
+// Video-Segment Mastery Drill state ("Luyện đoạn video này đến lúc thành thạo")
+let segTimestamp = '';
+let segTopic = '';
+let segCount = 10;
+let segDrillLoading = false;
+let activeDrill = null; // { segmentTitle, questions: [], answers: {}, round: 1, mastered: false }
+let masteredSegments = []; // string[]
 
 function getReviewQuestions(lec) {
   if (lec.reviewQuiz && lec.reviewQuiz.length) return lec.reviewQuiz;
@@ -125,6 +134,44 @@ export function renderSeoulK1(container, ctx) {
           `}
         </div>
 
+        <!-- Video-Segment Mastery Drill Generator ("Ở đoạn này của video, cho tôi thật nhiều bài tập đến lúc thành thạo") -->
+        <div class="hn-card p-5 space-y-4 border-2 border-[#ca6180] bg-[#fdfbf7]">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">🎯 Luyện đoạn video đến lúc THÀNH THẠO (100%)</span>
+              <h3 class="font-extrabold text-base text-[#172b30] mt-1">Đang xem đoạn nào trong video thấy khó? Tạo ngay 10–15 bài tập khoan sâu!</h3>
+              <p class="text-xs text-[#607377]">Nhập phút trong video + nội dung đoạn đó (hoặc bấm chọn nhanh chủ điểm bên dưới) → làm lặp lại các câu sai cho tới khi đạt <strong>100% thành thạo</strong>.</p>
+            </div>
+            ${masteredSegments.length ? `<span class="text-xs font-bold px-2.5 py-1 rounded-full badge-sage">🏆 Đã thành thạo: ${masteredSegments.length} đoạn</span>` : ''}
+          </div>
+
+          <!-- Quick Topic Chips from this Lecture -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-[#607377]">Chọn nhanh đoạn của ${lec.session}:</span>
+            ${lec.details.split('·').map((ch) => ch.trim()).filter(Boolean).map((ch) => `
+              <button data-seg-chip="${ch}" class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                segTopic === ch ? 'bg-[#ca6180] text-white' : 'bg-white border border-[#f0d7df] text-[#2b1d23] hover:bg-[#fdebf0]'
+              }">${ch}</button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input id="seg-time" type="text" value="${segTimestamp}" placeholder="Phút (VD: 24:15)" class="sm:col-span-3 px-3 py-2 text-xs border border-[#f0d7df] rounded-xl bg-white" />
+            <input id="seg-topic" type="text" value="${segTopic}" placeholder="Nội dung đoạn video (VD: cách dùng 이/가 아니에요, số đếm...)" class="sm:col-span-6 px-3 py-2 text-xs border border-[#f0d7df] rounded-xl bg-white" />
+            <select id="seg-count" class="sm:col-span-3 px-2.5 py-2 text-xs font-bold border border-[#f0d7df] rounded-xl bg-white">
+              <option value="5" ${segCount === 5 ? 'selected' : ''}>5 câu nhanh</option>
+              <option value="10" ${segCount === 10 ? 'selected' : ''}>10 câu (Chuẩn)</option>
+              <option value="15" ${segCount === 15 ? 'selected' : ''}>15 câu (Luyện sâu)</option>
+            </select>
+          </div>
+
+          <button id="seg-generate-btn" class="w-full hn-btn-primary py-2.5 text-xs sm:text-sm cursor-pointer ${segDrillLoading ? 'opacity-60' : ''}">
+            ${segDrillLoading ? 'Đang tạo bộ bài tập luyện thành thạo...' : `🎯 Tạo ${segCount} bài tập ôn tập cho đoạn này (Luyện đến thành thạo)`}
+          </button>
+
+          ${activeDrill ? renderMasteryDrillHTML(activeDrill) : ''}
+        </div>
+
         <!-- Instant Review Exercises for this Lecture -->
         ${showReviewPanel ? `
           <div class="hn-card p-5 space-y-4 border-2 border-[#15535e]">
@@ -167,10 +214,90 @@ export function renderSeoulK1(container, ctx) {
   container.querySelectorAll('[data-k1-id]').forEach((b) =>
     b.addEventListener('click', () => {
       selectedId = b.dataset.k1Id;
-      showReviewPanel = true; // Auto-open review exercises when clicking a lecture!
+      showReviewPanel = true;
+      segTopic = '';
+      segTimestamp = '';
+      activeDrill = null;
       renderSeoulK1(container, ctx);
     })
   );
+  container.querySelectorAll('[data-seg-chip]').forEach((b) =>
+    b.addEventListener('click', () => {
+      segTopic = b.dataset.segChip;
+      renderSeoulK1(container, ctx);
+    })
+  );
+  document.getElementById('seg-time')?.addEventListener('input', (e) => { segTimestamp = e.target.value; });
+  document.getElementById('seg-topic')?.addEventListener('input', (e) => { segTopic = e.target.value; });
+  document.getElementById('seg-count')?.addEventListener('change', (e) => { segCount = Number(e.target.value); renderSeoulK1(container, ctx); });
+
+  const startNewDrill = async () => {
+    const topic = segTopic.trim() || lec.title;
+    segDrillLoading = true;
+    renderSeoulK1(container, ctx);
+    try {
+      const res = await generateVideoSegmentDrillAI(`${lec.session}: ${lec.title}`, segTimestamp.trim(), topic, segCount);
+      activeDrill = {
+        segmentTitle: res.segmentTitle,
+        source: res.source,
+        questions: res.questions,
+        answers: {},
+        round: (activeDrill?.round || 0) + 1
+      };
+      ctx.showToast(`Đã tạo ${res.questions.length} bài tập cho đoạn "${topic}"!`, 'success');
+    } catch (err) {
+      ctx.showToast(err.message, 'error');
+    }
+    segDrillLoading = false;
+    renderSeoulK1(container, ctx);
+  };
+
+  document.getElementById('seg-generate-btn')?.addEventListener('click', startNewDrill);
+
+  container.querySelectorAll('[data-md-ans]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (!activeDrill) return;
+      const [qi, oi] = b.dataset.mdAns.split(':').map(Number);
+      if (activeDrill.answers[qi] != null) return;
+      activeDrill.answers[qi] = oi;
+      const q = activeDrill.questions[qi];
+      if (oi !== q.answer) {
+        store.logError({
+          skill: `Đoạn video (${lec.session})`,
+          prompt: q.q,
+          userAnswer: q.options[oi],
+          correctAnswer: q.options[q.answer],
+          explanation: q.explain,
+          source: activeDrill.segmentTitle
+        });
+      }
+      // Check if round finished with 100%
+      const total = activeDrill.questions.length;
+      const answered = Object.keys(activeDrill.answers).length;
+      const correct = activeDrill.questions.filter((x, i) => activeDrill.answers[i] === x.answer).length;
+      if (answered === total && correct === total && !masteredSegments.includes(activeDrill.segmentTitle)) {
+        masteredSegments.push(activeDrill.segmentTitle);
+        ctx.showToast(`🏆 Xuất sắc! Bạn đã THÀNH THẠO 100% đoạn "${activeDrill.segmentTitle}"!`, 'success');
+      }
+      renderSeoulK1(container, ctx);
+    })
+  );
+
+  document.getElementById('md-retry-wrong')?.addEventListener('click', () => {
+    if (!activeDrill) return;
+    const wrongQs = activeDrill.questions.filter((q, i) => activeDrill.answers[i] !== q.answer);
+    if (!wrongQs.length) return;
+    activeDrill = {
+      ...activeDrill,
+      questions: wrongQs,
+      answers: {},
+      round: activeDrill.round + 1
+    };
+    ctx.showToast(`Luyện lại ${wrongQs.length} câu vừa sai cho đến khi đúng 100%!`);
+    renderSeoulK1(container, ctx);
+  });
+
+  document.getElementById('md-gen-more')?.addEventListener('click', startNewDrill);
   container.querySelectorAll('[data-k1-mode]').forEach((b) =>
     b.addEventListener('click', () => {
       viewMode = b.dataset.k1Mode;
@@ -204,4 +331,62 @@ export function renderSeoulK1(container, ctx) {
       renderSeoulK1(container, ctx);
     })
   );
+}
+
+function renderMasteryDrillHTML(drill) {
+  const total = drill.questions.length;
+  const answered = Object.keys(drill.answers).length;
+  const correct = drill.questions.filter((q, i) => drill.answers[i] === q.answer).length;
+  const pct = total ? Math.round((correct / total) * 100) : 0;
+  const finished = answered === total;
+  const wrongCount = total - correct;
+
+  return `
+    <div class="pt-3 border-t-2 border-dashed border-[#fcb7c7] space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-extrabold text-[#ca6180]">Vòng ${drill.round} · ${drill.segmentTitle} ${drill.source === 'gemini' ? '(Gemini AI)' : '(Kho bài thông minh)'}</div>
+          <div class="text-[11px] text-[#607377]">Tiến độ: ${answered}/${total} câu · Đúng <strong>${correct}/${total} (${pct}%)</strong></div>
+        </div>
+        ${finished ? (wrongCount === 0
+          ? `<span class="px-3 py-1 rounded-full badge-sage text-xs font-extrabold">🏆 THÀNH THẠO 100%!</span>`
+          : `<span class="px-3 py-1 rounded-full badge-rose text-xs font-bold">Còn ${wrongCount} câu chưa chắc</span>`
+        ) : ''}
+      </div>
+
+      <!-- Mastery Progress Bar -->
+      <div class="w-full h-2.5 rounded-full bg-white border border-[#f0d7df] overflow-hidden">
+        <div class="h-full ${pct === 100 ? 'bg-[#4c6b22]' : 'bg-[#ca6180]'} transition-all duration-300" style="width:${pct}%"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        ${drill.questions.map((q, qi) => {
+          const picked = drill.answers[qi];
+          return `
+            <div class="p-3.5 rounded-xl border border-[#e1ebea] bg-white space-y-2">
+              <div class="font-bold text-sm kr text-[#172b30]">Câu ${qi + 1}: ${q.q}</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${q.options.map((opt, oi) => {
+                  let cls = 'bg-[#fdfbf7] border-[#e1ebea] hover:border-[#ca6180]';
+                  if (picked != null) {
+                    if (oi === q.answer) cls = 'bg-[#f7ffe0] border-[#4c6b22] text-[#4c6b22] font-bold';
+                    else if (oi === picked) cls = 'bg-[#fde8ee] border-[#a83d5d] text-[#a83d5d]';
+                  }
+                  return `<button data-md-ans="${qi}:${oi}" class="p-2 rounded-xl border text-left text-xs sm:text-sm kr cursor-pointer ${cls}">${opt}</button>`;
+                }).join('')}
+              </div>
+              ${picked != null ? `<div class="text-xs text-[#607377]">💡 ${q.explain}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      ${finished ? `
+        <div class="flex flex-wrap gap-2 pt-1">
+          ${wrongCount > 0 ? `<button id="md-retry-wrong" class="hn-btn-primary px-4 py-2 text-xs cursor-pointer">🔁 Luyện lại ngay ${wrongCount} câu vừa sai (đến khi đúng 100%)</button>` : ''}
+          <button id="md-gen-more" class="hn-btn-soft px-4 py-2 text-xs cursor-pointer">⚡ Tạo thêm bộ bài tập MỚI cho đoạn này</button>
+        </div>
+      ` : ''}
+    </div>
+  `;
 }
