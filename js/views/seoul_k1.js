@@ -7,7 +7,122 @@ import { store } from '../store.js';
 let selectedId = SEOUL_K1_LECTURES[0].id;
 let viewMode = 'video'; // 'video' | 'slide' | 'both' (lazy-loaded for fast mobile/desktop performance)
 let showReviewPanel = true;
+let showSummaryPanel = false;
 let reviewAnswers = {}; // { `${lecId}-${qIdx}`: pickedIdx }
+
+const SESSION_SUMMARIES = {
+  'k1-b1': {
+    takeaways: [
+      'Hiểu nguyên lý tạo chữ Hangeul (trời •, đất ㅡ, người ㅣ) và cách ghép khối âm tiết trái-phải / trên-dưới.',
+      '10 nguyên âm cơ bản: ㅏ(a), ㅑ(ya), ㅓ(ơ), ㅕ(yơ), ㅗ(ô), ㅛ(yô), ㅜ(u), ㅠ(yu), ㅡ(ư), ㅣ(i).',
+      '11 nguyên âm mở rộng: ㅐ(e), ㅔ(ê), ㅘ(oa), ㅝ(uơ), ㅚ(uê), ㅟ(uy), ㅢ(ưi)...'
+    ],
+    formulas: ['Nguyên âm đứng (ㅏ ㅓ ㅣ ㅐ ㅔ) ghép bên PHẢI phụ âm (가, 나).', 'Nguyên âm nằm (ㅗ ㅜ ㅡ) ghép bên DƯỚI phụ âm (고, 누).'],
+    goldExamples: ['아이 (trẻ em)', '우유 (sữa)', '오이 (dưa chuột)', '여우 (con cáo)'],
+    traps: 'Phân biệt rõ khẩu hình ㅓ (mở hàm dọc, không chu môi) vs ㅗ (chu tròn môi rõ).'
+  },
+  'k1-b2': {
+    takeaways: [
+      '14 phụ âm thường: ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅅ ㅇ ㅈ ㅊ ㅋ ㅌ ㅍ ㅎ.',
+      '5 phụ âm căng: ㄲ ㄸ ㅃ ㅆ ㅉ (căng dây thanh, không bật hơi).',
+      '4 phụ âm bật hơi: ㅋ(kh), ㅌ(th), ㅍ(ph), ㅊ(ch bật) — luồng hơi bật mạnh ra ngoài.'
+    ],
+    formulas: ['ㅇ đứng ĐẦU âm tiết là âm câm (아 = a).', 'Phụ âm thường ở đầu từ đọc nhẹ hơn một chút so với giữa từ (가다 ≈ k/g).'],
+    goldExamples: ['가다 (đi) · 까다 (bóc) · 카메라 (máy ảnh)', '바지 (quần) · 빠르다 (nhanh) · 파도 (sóng)'],
+    traps: 'Đừng đọc nhầm âm căng (ㄲ ㄸ ㅃ) thành âm bật hơi (ㅋ ㅌ ㅍ) — thử đặt giấy trước miệng: bật hơi giấy bay mạnh, âm căng giấy đứng yên.'
+  },
+  'k1-b3': {
+    takeaways: [
+      'Mọi phụ âm cuối (받침) dù viết khác nhau đều quy về đúng 7 âm đại diện: ㄱ, ㄴ, ㄷ, ㄹ, ㅁ, ㅂ, ㅇ.',
+      'Nhóm quy về ㄷ nhiều nhất: ㄷ, ㅌ, ㅅ, ㅆ, ㅈ, ㅊ, ㅎ (VD: 꽃 → [꼳], 옷 → [옫]).',
+      'Làm quen phụ âm cuối kép (ㄳ, ㄵ, ㄶ, ㄺ, ㄻ, ㄼ, ㅄ) và cách tra từ điển Naver.'
+    ],
+    formulas: ['ㄱ/ㅋ/ㄲ → [ㄱ]', 'ㄷ/ㅌ/ㅅ/ㅆ/ㅈ/ㅊ/ㅎ → [ㄷ]', 'ㅂ/ㅍ → [ㅂ]', 'ㅇ ở cuối đọc là "ng" (방 = bang).'],
+    goldExamples: ['부엌 → [부억]', '꽃 → [꼳]', '앞 → [압]', '한국 → [한국]'],
+    traps: 'Phụ âm cuối tiếng Hàn là âm đóng (không bật hơi ra ngoài như tiếng Anh).'
+  },
+  'k1-b4': {
+    takeaways: [
+      'Nắm 6 quy tắc biến âm cốt lõi giúp nghe hiểu người Hàn nói tự nhiên.',
+      'Nối âm (연음): Patchim gặp ㅇ nối thẳng sang làm phụ âm đầu âm sau (한국어 → [한구거]).',
+      'Mũi hoá (비음화): ㄱ/ㄷ/ㅂ gặp ㄴ/ㅁ biến thành ㅇ/ㄴ/ㅁ (한국말 → [한궁말]).'
+    ],
+    formulas: ['Căng hoá: 학교 [학꾜], 식당 [식땅]', 'Bật hơi hoá: 좋다 [조타], 축하 [추카]', 'Vòm hoá: 같이 [가치]', 'Lỏng hoá: 연락 [열락]'],
+    goldExamples: ['발음이 좋아요 → [바르미 조아요]', '밥 먹어요 → [밤 머거요]'],
+    traps: 'Luôn tách biệt giữa CHÍNH TẢ khi viết (한국어) và BIẾN ÂM khi nói ([한구거]).'
+  },
+  'k1-b5': {
+    takeaways: [
+      'Từ vựng quốc gia (한국, 베트남, 미국, 일본, 중국) & nghề nghiệp (학생, 선생님, 회사원, 의사, 은행원).',
+      'Giới thiệu bản thân: 저는 [Tên/Quốc tịch/Nghề] + 이에요/예요 (lịch sự) hoặc 입니다 (trang trọng).',
+      'Phủ định danh từ: N + 이/가 아니에요 (Không phải là N).'
+    ],
+    formulas: ['Có patchim + 은 / 이에요 / 이 아니에요', 'Không patchim + 는 / 예요 / 가 아니에요'],
+    goldExamples: ['안녕하세요? 저는 베트남 사람이에요.', '민수 씨는 학생이 아니에요. 회사원이에요.'],
+    traps: 'Không bao giờ gắn "씨" sau tên của chính bản thân mình (저는 린이에요 ✓, 저는 린 씨예요 ✗).'
+  },
+  'k1-b6': {
+    takeaways: [
+      'Từ vựng đồ vật lớp học (책상, 의자, 칠판, 컴퓨터, 시계, 가방) & địa điểm (교실, 도서관, 화장실).',
+      'Đại từ chỉ định: 이것/여기 (gần mình), 그것/거기 (gần người nghe), 저것/저기 (xa cả hai).',
+      'Mô tả tồn tại: Địa điểm + 에 + N + 이/가 있어요 / 없어요.'
+    ],
+    formulas: ['여기는 N이에요/예요.', '책상 위에 책이 있어요. (Trên bàn có sách)'],
+    goldExamples: ['이것은 무엇입니까? — 한국어 사전입니다.', '화장실이 어디에 있어요?'],
+    traps: 'Đi với 있다 / 없다 luôn dùng tiểu từ chủ ngữ 이/가 và tiểu từ vị trí 에 (không dùng 에서).'
+  },
+  'k1-b7': {
+    takeaways: [
+      'Từ vựng cửa hàng, đồ ăn, trái cây & vị trí.',
+      'Số thuần Hàn (하나, 둘, 셋, 넷, 다섯...) rút gọn trước danh từ đơn vị: 한, 두, 세, 네, 스무.',
+      'Mẫu câu mua hàng chuẩn: N + (số lượng + đơn vị) + 주세요.'
+    ],
+    formulas: ['N + 주세요 (Hãy cho tôi N)', '얼마예요? (Bao nhiêu tiền?)'],
+    goldExamples: ['사과 두 개 주세요.', '오렌지 주스 한 병 주세요.'],
+    traps: 'Đếm số lượng đồ vật dùng số thuần Hàn (한 개, 두 개), còn nói GIÁ TIỀN dùng số Hán-Hàn (오천 원).'
+  },
+  'k1-b8': {
+    takeaways: [
+      'Động từ sinh hoạt cơ bản: 가다, 오다, 먹다, 마시다, 공부하다, 일하다, 만나다, 보다, 읽다.',
+      'Cách chia đuôi lịch sự -아/어요 (nguyên âm ㅏ/ㅗ + 아요; còn lại + 어요; 하다 → 해요).',
+      'Phân biệt sắc nét 에 (đích đến: 학교에 가요) vs 에서 (nơi diễn ra hành động: 도서관에서 공부해요).'
+    ],
+    formulas: ['Địa điểm + 에 가다/오다', 'Địa điểm + 에서 + V hành động', 'N + 을/를 + V'],
+    goldExamples: ['오늘 카페에서 친구를 만나요.', '도서관에서 한국어를 공부해요.'],
+    traps: 'Đừng dịch chữ "ở" luôn thành 에 — cứ có hành động (ăn, học, gặp, uống) thì bắt buộc dùng 에서!'
+  },
+  'k1-b9': {
+    takeaways: [
+      'Từ vựng nhà hàng, món ăn Hàn (비빔밥, 김치찌개, 불고기) & tính từ miêu tả (맛있다, 맵다, 짜다, 달다).',
+      'Danh từ chỉ đơn vị quan trọng: 잔 (ly/cốc), 병 (chai), 그릇 (bát/tô), 인분 (phần ăn), 명 (người).',
+      'Luyện gọi món, hỏi số lượng và thanh toán tự nhiên tại quán ăn Hàn.'
+    ],
+    formulas: ['Món ăn + Số thuần Hàn + 잔/병/그릇/인분 + 주세요'],
+    goldExamples: ['아이스 아메리카노 두 잔 주세요.', '김치찌개 일인분하고 공깃밥 하나 주세요.'],
+    traps: 'Lưu ý biến âm nối âm của 맛있다 → [마싣따], 맛있어요 → [마시써요].'
+  },
+  'k1-b10': {
+    takeaways: [
+      '7 thứ trong tuần: 월(T2), 화(T3), 수(T4), 목(T5), 금(T6), 토(T7), 일(CN) + 요일.',
+      'Ngày tháng dùng số Hán-Hàn (1월~12월, 1일~31일). Ngoại lệ đọc đặc biệt: 6월 [유월], 10월 [시월].',
+      'Thì tương lai / dự định: V + -(으)ㄹ 거예요 (Sẽ làm gì).'
+    ],
+    formulas: ['Mốc thời gian + 에 (토요일에, 5월 5일에)', 'Không patchim/patchim ㄹ + ㄹ 거예요 · Có patchim + 을 거예요'],
+    goldExamples: ['주말에 친구와 영화를 볼 거예요.', '내일 한국어를 공부할 거예요.'],
+    traps: 'Tuyệt đối KHÔNG gắn tiểu từ 에 sau 어제 (hôm qua), 오늘 (hôm nay), 내일 (ngày mai), 언제 (khi nào)!'
+  }
+};
+
+function getSessionSummary(lec) {
+  if (SESSION_SUMMARIES[lec.id]) return SESSION_SUMMARIES[lec.id];
+  const bullets = lec.details.split('·').map((s) => s.trim()).filter(Boolean);
+  return {
+    takeaways: bullets.length ? bullets : [lec.title],
+    formulas: [`Xem kỹ Slide PDF của ${lec.session} và ghi chú công thức chính vào vở.`],
+    goldExamples: [`Áp dụng từ vựng & ngữ pháp chủ đề "${lec.title}" vào 3 câu tự đặt.`],
+    traps: 'Ôn lại mục Bài tập ôn tập & Kho lỗi sai sau khi học xong để nhớ lâu.'
+  };
+}
 
 // Video-Segment Mastery Drill state ("Luyện đoạn video này đến lúc thành thạo")
 let segTimestamp = '';
@@ -84,13 +199,19 @@ export function renderSeoulK1(container, ctx) {
               <p class="text-xs text-[#607377] mt-0.5">${lec.details}</p>
             </div>
             <div class="flex flex-wrap gap-1.5">
-              <button id="k1-toggle-review" class="hn-btn-primary px-3.5 py-2 text-xs cursor-pointer">
-                ${showReviewPanel ? '🙈 Ẩn bài tập ôn tập' : '📝 Bài tập ôn tập buổi này'}
+              <button id="k1-toggle-summary" class="hn-btn-primary px-3.5 py-2 text-xs cursor-pointer">
+                ${showSummaryPanel ? '🙈 Ẩn tóm tắt buổi học' : '📋 Tóm tắt sau video'}
               </button>
-              <button id="k1-open-notebook" class="hn-btn-soft px-3 py-2 text-xs cursor-pointer">📓 Ghi vào Vở</button>
+              <button id="k1-toggle-review" class="hn-btn-soft px-3.5 py-2 text-xs cursor-pointer">
+                ${showReviewPanel ? '🙈 Ẩn ôn tập nhanh' : '📝 Ôn tập nhanh'}
+              </button>
+              <button id="k1-open-notebook" class="hn-btn-outline px-3 py-2 text-xs cursor-pointer">📓 Ghi vào Vở</button>
               ${lec.btvnUrl ? `<a href="${lec.btvnUrl}" target="_blank" rel="noopener" class="hn-btn-outline px-3 py-2 text-xs">📎 BTVN lớp</a>` : ''}
             </div>
           </div>
+
+          <!-- Post-Video Structured Lesson Summary & 1-Click Save to Notes Bank -->
+          ${showSummaryPanel ? renderSummaryBoxHTML(lec, getSessionSummary(lec)) : ''}
 
           <!-- Embedded Media Mode Switcher -->
           ${(lec.videoEmbed || lec.slideEmbed) ? `
@@ -304,6 +425,33 @@ export function renderSeoulK1(container, ctx) {
       renderSeoulK1(container, ctx);
     })
   );
+  document.getElementById('k1-toggle-summary')?.addEventListener('click', () => {
+    showSummaryPanel = !showSummaryPanel;
+    renderSeoulK1(container, ctx);
+  });
+  document.getElementById('k1-save-summary-note')?.addEventListener('click', () => {
+    const sum = getSessionSummary(lec);
+    const content = [
+      `📌 ${lec.session}: ${lec.title} (${lec.date})`,
+      '',
+      '🎯 TRỌNG TÂM CẦN NHỚ:',
+      ...sum.takeaways.map((t) => `• ${t}`),
+      '',
+      '📐 CÔNG THỨC & QUY TẮC:',
+      ...sum.formulas.map((f) => `• ${f}`),
+      '',
+      '💬 VÍ DỤ VÀNG:',
+      ...sum.goldExamples.map((e) => `• ${e}`),
+      '',
+      `⚠️ LƯU Ý TRÁNH SAI: ${sum.traps}`
+    ].join('\n');
+    store.addNote({
+      title: `Tóm tắt Seoul K1 · ${lec.session}: ${lec.title}`,
+      content,
+      tag: 'Tóm tắt bài giảng'
+    });
+    ctx.showToast(`💾 Đã lưu tóm tắt ${lec.session} vào Kho ghi chú & Vở ghi bài!`, 'success');
+  });
   document.getElementById('k1-toggle-review')?.addEventListener('click', () => {
     showReviewPanel = !showReviewPanel;
     renderSeoulK1(container, ctx);
@@ -331,6 +479,44 @@ export function renderSeoulK1(container, ctx) {
       renderSeoulK1(container, ctx);
     })
   );
+}
+
+function renderSummaryBoxHTML(lec, sum) {
+  return `
+    <div class="p-4 rounded-2xl bg-[#f7ffe0]/85 border-2 border-[#dce8b0] space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full badge-sage">📋 Bản tóm tắt xem lại không cần mở Video</span>
+          <h3 class="font-extrabold text-sm sm:text-base text-[#172b30] mt-1">Tóm tắt nội dung chính — ${lec.session}: ${lec.title}</h3>
+        </div>
+        <button id="k1-save-summary-note" class="hn-btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
+          💾 Lưu vào Kho ghi chú
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-white border border-[#dce8b0] space-y-1">
+          <div class="font-extrabold text-[#4c6b22]">🎯 Trọng tâm cần nhớ</div>
+          ${sum.takeaways.map((t) => `<div class="text-[#2b1d23]">• ${t}</div>`).join('')}
+        </div>
+        <div class="p-3 rounded-xl bg-white border border-[#dce8b0] space-y-1">
+          <div class="font-extrabold text-[#ca6180]">📐 Công thức & Quy tắc cốt lõi</div>
+          ${sum.formulas.map((f) => `<div class="kr text-[#2b1d23]">• ${f}</div>`).join('')}
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-white border border-[#dce8b0] text-xs space-y-1">
+        <div class="font-extrabold text-[#276874]">💬 Mẫu câu & Từ vựng vàng của buổi</div>
+        <div class="flex flex-wrap gap-1.5 pt-0.5">
+          ${sum.goldExamples.map((ex) => `<span class="px-2.5 py-1 rounded-lg bg-[#e9f6f8] text-[#276874] kr font-semibold">${ex}</span>`).join('')}
+        </div>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#9e2c51]">
+        <strong>⚠️ Lỗi hay mắc phải cần tránh:</strong> ${sum.traps}
+      </div>
+    </div>
+  `;
 }
 
 function renderMasteryDrillHTML(drill) {
