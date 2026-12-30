@@ -1,0 +1,32 @@
+name: Auto-Sync Seoul K1 Video & Slides
+
+on:
+  schedule:
+    # Runs automatically every day at 08:00 & 20:00 Vietnam time (UTC+7)
+    - cron: '0 1,13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync latest Video Records & Slides from Google Sheet K1
+        run: python3 scripts/sync_seoul_k1.py
+
+      - name: Commit & push if new sessions or links were added
+        run: |
+          git config user.name "HangulNote Bot"
+          git config user.email "bot@hangulnote.local"
+          if ! git diff --quiet js/seoul_k1_lectures.js; then
+            git add js/seoul_k1_lectures.js
+            git commit -m "Auto-sync latest Seoul K1 videos and slides"
+            git push
+          else
+            echo "No new lectures found."
+          fi

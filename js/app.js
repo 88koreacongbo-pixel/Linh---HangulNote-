@@ -8,6 +8,7 @@ import { initKoreanKeyboard, toggleKoreanKeyboard } from './korean_keyboard.js';
 import { initStudyDock, toggleStudyDock } from './study_dock.js';
 import { analyzePhonetics } from './phonetics.js';
 import { renderCurriculum } from './views/curriculum.js';
+import { renderSeoulK1 } from './views/seoul_k1.js';
 import { renderVocab } from './views/vocab.js';
 import { renderGrammar } from './views/grammar.js';
 import { renderPronunciation } from './views/pronunciation.js';
@@ -19,6 +20,7 @@ import { renderNotes } from './views/notes.js';
 
 export const NAV_ITEMS = [
   { id: 'curriculum', label: 'Giáo trình', short: 'Giáo trình', icon: 'book-open', subtitle: 'Lộ trình Tiếng Hàn Tổng hợp (1–6) & Giáo trình Seoul (SNU)' },
+  { id: 'seoul_k1', label: 'Bài giảng Seoul K1', short: 'Seoul K1', icon: 'graduation-cap', subtitle: 'Video Record & Slide nhúng trực tiếp (tự động đồng bộ Sheet K1) + Bài tập ôn tập' },
   { id: 'vocab', label: 'Từ vựng & Hán-Hàn', short: 'Từ vựng', icon: 'languages', subtitle: 'Hình ảnh minh họa, Cầu nối Hán-Việt, biến âm & lưu SRS' },
   { id: 'grammar', label: 'Ngữ pháp', short: 'Ngữ pháp', icon: 'git-branch', subtitle: '4 bước + Mẹo phân biệt từ TikTok / Facebook / YouTube' },
   { id: 'pronunciation', label: 'Phát âm & Biến âm', short: 'Phát âm', icon: 'audio-waveform', subtitle: 'Giải mã 6 quy tắc biến âm, thanh điệu & Voice câu dài' },
@@ -123,7 +125,7 @@ function renderNav() {
 function openMobileMoreMenu() {
   const existing = document.getElementById('mobile-more-sheet');
   if (existing) { existing.remove(); return; }
-  const extras = NAV_ITEMS.filter((n) => ['reading', 'shadowing', 'writing', 'notes'].includes(n.id));
+  const extras = NAV_ITEMS.filter((n) => ['seoul_k1', 'reading', 'shadowing', 'writing', 'notes'].includes(n.id));
   const sheet = document.createElement('div');
   sheet.id = 'mobile-more-sheet';
   sheet.className = 'lg:hidden fixed inset-0 z-40 bg-black/35 flex items-end';
@@ -188,6 +190,7 @@ function renderCurrentView() {
 
   switch (currentView) {
     case 'curriculum': renderCurriculum(container, ctx); break;
+    case 'seoul_k1': renderSeoulK1(container, ctx); break;
     case 'vocab': renderVocab(container, ctx); break;
     case 'grammar': renderGrammar(container, ctx); break;
     case 'pronunciation': renderPronunciation(container, ctx); break;
