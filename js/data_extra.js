@@ -158,8 +158,77 @@ export const READING_PASSAGES = [
 ];
 
 export const RUNNING_MAN_SCENES = [
+  // ===== CẤP ĐỘ 1: DỄ (SƠ CẤP 1 · TOPIK I) =====
+  {
+    id: 'scene-easykorean-12',
+    difficulty: 1,
+    diffLabel: '🟢 Dễ · TOPIK I',
+    title: 'Easy Korean! — 12 Hội thoại dễ cho người mới (Ngày xưa & Bây giờ)',
+    source: 'Easy Korean! (@easykorean-k9b) · TOPIK I',
+    level: 'Sơ cấp 1 (Khớp đủ 12 chương)',
+    youtubeId: 'ORBBIb9S88s',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=ORBBIb9S88s',
+    backdrop: '🌱',
+    cultureNote: '12 hội thoại chậm, cực rõ chữ cho người mới luyện thì Quá khứ vs Hiện tại, khớp đúng 12 mốc giây trên video (0:00 → 25:12)!',
+    lines: [
+      { start: 0, end: 137, kr: '예전에는 컵라면을 자주 먹었는데 지금은 김치찌개를 직접 끓여 먹어요.', vi: '① (0:00) Từ mì ly sang canh kimchi: Trước đây tôi hay ăn mì ly nhưng bây giờ tôi tự nấu canh kimchi ăn.' },
+      { start: 137, end: 274, kr: '어렸을 때 할머니와 같이 시장에 자주 갔어요.', vi: '② (2:17) Quầy hàng của bà ở chợ: Hồi nhỏ tôi thường cùng bà đi chợ.' },
+      { start: 274, end: 403, kr: '전에는 한 시간 걸렸는데 지금은 십 분밖에 안 걸려요.', vi: '③ (4:34) Từ 1 tiếng còn 10 phút: Trước kia mất 1 tiếng nhưng giờ chỉ mất có 10 phút thôi.' },
+      { start: 403, end: 534, kr: '조용했던 골목이 지금은 예쁜 카페 거리로 바뀌었어요.', vi: '④ (6:43) Con hẻm yên tĩnh xưa: Con hẻm từng yên tĩnh giờ đã biến thành phố cà phê xinh đẹp.' },
+      { start: 534, end: 672, kr: '예전에는 달리기를 싫어했는데 요즘은 매일 아침 뛰어요.', vi: '⑤ (8:54) Người từng ghét chạy bộ: Trước đây tôi ghét chạy bộ nhưng dạo này sáng nào cũng chạy.' },
+      { start: 672, end: 814, kr: '엄마, 걱정하지 마세요. 저 이제 정말 괜찮아요.', vi: '⑥ (11:12) Mẹ ơi con ổn rồi: Mẹ ơi đừng lo lắng nhé. Bây giờ con thật sự ổn rồi.' },
+      { start: 814, end: 952, kr: '오랜만에 동창회에 갔는데 친구들이 많이 변했어요.', vi: '⑦ (13:34) Họp lớp bất ngờ: Lâu rồi tôi mới đi họp lớp mà bạn bè thay đổi nhiều quá.' },
+      { start: 952, end: 1094, kr: '전에는 달콤한 라떼를 마셨는데 요즘은 아이스 아메리카노만 마셔요.', vi: '⑧ (15:52) Từ Latte ngọt sang Americano đá: Trước tôi uống Latte ngọt nhưng giờ chỉ uống Americano đá thôi.' },
+      { start: 1094, end: 1239, kr: '할아버지께서 처음으로 카카오톡 메시지를 보내셨어요.', vi: '⑨ (18:14) Tin nhắn KakaoTalk đầu tiên của ông: Ông tôi lần đầu tiên tự gửi tin nhắn KakaoTalk.' },
+      { start: 1239, end: 1369, kr: '이 사진 속에 있는 아기가 바로 저예요.', vi: '⑩ (20:39) Em bé trong tấm ảnh này: Em bé ở trong tấm ảnh này chính là tôi đấy.' },
+      { start: 1369, end: 1512, kr: '처음 한국에 왔을 때는 메뉴판을 못 읽었어요.', vi: '⑪ (22:49) Không đọc được thực đơn: Lúc mới sang Hàn tôi đã không đọc được thực đơn.' },
+      { start: 1512, end: 1650, kr: '모퉁이에 있던 작은 편의점이 아직도 거기에 있어요.', vi: '⑫ (25:12) Cửa hàng tiện lợi ở góc phố: Cửa hàng tiện lợi nhỏ ở góc phố vẫn còn ở đó.' }
+    ]
+  },
+  {
+    id: 'scene-cafe-beg',
+    difficulty: 1,
+    diffLabel: '🟢 Dễ · Sơ cấp 1',
+    title: 'Shadowing cho người mới: Hội thoại Quán cà phê tốc độ chậm',
+    source: 'Korean with Ina · Beginner Cafe Dialogue',
+    level: 'Sơ cấp 1 (A1–A2 · Tốc độ chậm)',
+    youtubeId: '70xrjnXJmng',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=70xrjnXJmng',
+    backdrop: '🎧',
+    cultureNote: 'Video thiết kế chuyên cho người mới luyện Shadowing gọi đồ uống tại quán cà phê Hàn Quốc. Bật phụ đề CC tiếng Hàn ngay trên video để nhại theo từng nhịp!',
+    lines: [
+      { start: 0, end: 35, kr: '어서 오세요! 무엇을 도와드릴까요?', vi: 'Xin chào quý khách! Tôi có thể giúp gì cho bạn ạ?' },
+      { start: 35, end: 75, kr: '따뜻한 카페라떼 한 잔 주세요.', vi: 'Cho tôi một ly Cafe Latte nóng ạ.' },
+      { start: 75, end: 115, kr: '여기서 드시고 가세요, 아니면 가져가세요?', vi: 'Bạn dùng tại quán hay mang đi ạ?' },
+      { start: 115, end: 155, kr: '잠시만 기다려 주세요. 금방 준비해 드릴게요.', vi: 'Vui lòng đợi một chút ạ. Tôi sẽ chuẩn bị ngay cho bạn.' }
+    ]
+  },
+
+  // ===== CẤP ĐỘ 2: TRUNG BÌNH (SƠ – TRUNG CẤP) =====
+  {
+    id: 'scene-teukiteuki-radio',
+    difficulty: 2,
+    diffLabel: '🟡 Trung bình · Radio',
+    title: 'Radio Tiếng Hàn (TeukiTeuki): "오늘도 아침에 시작할 수 있어서 감사하다."',
+    source: 'TeukiTeuki 한국어 (@teukiteuki_korean) · Giọng nữ',
+    level: 'Sơ – Trung cấp (Giọng Radio êm, rõ phát âm)',
+    youtubeId: 'WCx18lyfKUU',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=WCx18lyfKUU',
+    backdrop: '📻',
+    cultureNote: 'Radio luyện nghe & shadowing buổi sáng giọng nữ chậm rãi, truyền cảm: luyện ngữ điệu hạ giọng êm ái, nối âm mượt và mẫu câu biết ơn -(아/어)서 감사하다.',
+    lines: [
+      { start: 0, end: 22, kr: '오늘도 아침에 시작할 수 있어서 감사하다.', vi: 'Thật biết ơn vì hôm nay mình lại có thể bắt đầu một buổi sáng mới.' },
+      { start: 22, end: 45, kr: '오늘도 감사한 일이 가득한 하루를 시작한다.', vi: 'Hôm nay mình lại bắt đầu một ngày tràn ngập những điều đáng biết ơn.' },
+      { start: 45, end: 70, kr: '눈을 뜨고 숨을 쉴 수 있다는 것이 얼마나 소중한 일인지 모른다.', vi: 'Không biết việc mở mắt ra và được hít thở là điều quý giá nhường nào.' },
+      { start: 70, end: 98, kr: '작은 일에도 고맙다고 말할 수 있는 마음이 나를 행복하게 만든다.', vi: 'Tấm lòng biết nói lời cảm ơn ngay cả với những điều nhỏ bé làm mình trở nên hạnh phúc.' },
+      { start: 98, end: 128, kr: '오늘 만나는 모든 사람들에게 따뜻한 미소를 건네고 싶다.', vi: 'Mình muốn trao một nụ cười ấm áp đến tất cả những người mình gặp hôm nay.' },
+      { start: 128, end: 165, kr: '지금 이 순간을 소중히 여기며 행복한 하루를 보내자.', vi: 'Hãy trân trọng khoảnh khắc ngay lúc này và trải qua một ngày thật hạnh phúc nhé.' }
+    ]
+  },
   {
     id: 'scene-kdrama-20',
+    difficulty: 2,
+    diffLabel: '🟡 Trung bình · K-Drama',
     title: 'K-Drama & Phim Hàn: 20 câu nói cửa miệng (Khớp đúng từng giây!)',
     source: 'Tingssam · K-Drama Real Scenes (20 tập)',
     level: 'Sơ - Trung cấp (Khớp 100% video)',
@@ -191,7 +260,31 @@ export const RUNNING_MAN_SCENES = [
     ]
   },
   {
+    id: 'scene-ttmik-vlog',
+    difficulty: 2,
+    diffLabel: '🟡 Trung bình · Vlog',
+    title: 'Vlog Seoul: Đi Taxi, Quán cà phê & Cửa hàng tiện lợi (TTMIK)',
+    source: 'Talk To Me In Korean · Real Vlog (Khớp mốc ngữ pháp)',
+    level: 'Sơ cấp 1B–2 (Du lịch & Đời sống)',
+    youtubeId: '_7fhtMzAfOM',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=_7fhtMzAfOM',
+    backdrop: '🚕',
+    cultureNote: 'Mỗi câu khớp ĐÚNG MỐC GIÂY điểm ngữ pháp cốt lõi được TTMIK gắn trong video: -(으)ㄹ 거예요 (0:49), -겠- (1:15), -잖아요 (2:29), -지요 (4:28), -네요 (4:41).',
+    lines: [
+      { start: 0, end: 49, kr: '안녕하세요, 서울역으로 가 주세요.', vi: '(0:00) Bắt đầu Vlog đi Taxi ở Seoul: Xin chào, làm ơn chở tôi đến ga Seoul.' },
+      { start: 49, end: 75, kr: '오늘 카페에 가서 커피를 마실 거예요.', vi: '(0:49) Điểm ngữ pháp -(으)ㄹ 거예요: Hôm nay tôi sẽ đi quán cà phê uống cà phê.' },
+      { start: 75, end: 149, kr: '아이스 아메리카노 한 잔 주세요. 맛있겠어요!', vi: '(1:15) Điểm ngữ pháp -겠-: Cho tôi 1 ly Americano đá. Trông ngon quá!' },
+      { start: 149, end: 268, kr: '편의점이 진짜 편하잖아요.', vi: '(2:29) Điểm ngữ pháp -잖아요: Cửa hàng tiện lợi thật sự rất tiện mà, đúng không?' },
+      { start: 268, end: 281, kr: '여기가 정말 좋지요?', vi: '(4:28) Điểm ngữ pháp -지요?: Ở đây thật sự rất tuyệt đúng không nào?' },
+      { start: 281, end: 320, kr: '와, 날씨가 정말 좋네요!', vi: '(4:41) Điểm ngữ pháp -네요: Oa, thời tiết thật sự đẹp quá đi!' }
+    ]
+  },
+
+  // ===== CẤP ĐỘ 3: KHÓ (TRUNG CẤP · TỐC ĐỘ BẢN XỨ) =====
+  {
     id: 'scene-daily-10',
+    difficulty: 3,
+    diffLabel: '🔴 Khó · Trung cấp',
     title: '10 Tình huống đời sống Hàn Quốc (Khớp đúng từng chương)',
     source: 'Everyday Korean · 10 Daily Conversations',
     level: 'Sơ cấp 2 – Trung cấp (Khớp 100% chương)',
@@ -213,25 +306,9 @@ export const RUNNING_MAN_SCENES = [
     ]
   },
   {
-    id: 'scene-ttmik-vlog',
-    title: 'Vlog Seoul: Đi Taxi, Quán cà phê & Cửa hàng tiện lợi (TTMIK)',
-    source: 'Talk To Me In Korean · Real Vlog (Khớp mốc ngữ pháp)',
-    level: 'Sơ cấp 1B–2 (Du lịch & Đời sống)',
-    youtubeId: '_7fhtMzAfOM',
-    youtubeSearchUrl: 'https://www.youtube.com/watch?v=_7fhtMzAfOM',
-    backdrop: '🚕',
-    cultureNote: 'Mỗi câu khớp ĐÚNG MỐC GIÂY điểm ngữ pháp cốt lõi được TTMIK gắn trong video: -(으)ㄹ 거예요 (0:49), -겠- (1:15), -잖아요 (2:29), -지요 (4:28), -네요 (4:41).',
-    lines: [
-      { start: 0, end: 49, kr: '안녕하세요, 서울역으로 가 주세요.', vi: '(0:00) Bắt đầu Vlog đi Taxi ở Seoul: Xin chào, làm ơn chở tôi đến ga Seoul.' },
-      { start: 49, end: 75, kr: '오늘 카페에 가서 커피를 마실 거예요.', vi: '(0:49) Điểm ngữ pháp -(으)ㄹ 거예요: Hôm nay tôi sẽ đi quán cà phê uống cà phê.' },
-      { start: 75, end: 149, kr: '아이스 아메리카노 한 잔 주세요. 맛있겠어요!', vi: '(1:15) Điểm ngữ pháp -겠-: Cho tôi 1 ly Americano đá. Trông ngon quá!' },
-      { start: 149, end: 268, kr: '편의점이 진짜 편하잖아요.', vi: '(2:29) Điểm ngữ pháp -잖아요: Cửa hàng tiện lợi thật sự rất tiện mà, đúng không?' },
-      { start: 268, end: 281, kr: '여기가 정말 좋지요?', vi: '(4:28) Điểm ngữ pháp -지요?: Ở đây thật sự rất tuyệt đúng không nào?' },
-      { start: 281, end: 320, kr: '와, 날씨가 정말 좋네요!', vi: '(4:41) Điểm ngữ pháp -네요: Oa, thời tiết thật sự đẹp quá đi!' }
-    ]
-  },
-  {
     id: 'scene-rm-2',
+    difficulty: 3,
+    diffLabel: '🔴 Khó · Bản xứ nhanh',
     title: 'Running Man EP403 — Kwang Soo gọi U-IE mua cà phê & Xé bảng tên',
     source: 'SBS Running Man · Clip kinh điển',
     level: 'Trung cấp (Tốc độ bản xứ)',
@@ -244,22 +321,6 @@ export const RUNNING_MAN_SCENES = [
       { start: 25, end: 65, kr: '자세한 설명을 안 했어요. 커피 한 잔만 있으면 좋겠어.', vi: '(0:25) Anh ấy không giải thích chi tiết gì cả. Giá mà có một ly cà phê thì tốt biết mấy.' },
       { start: 65, end: 115, kr: '우와, 진짜 커피를 다 사 가지고 왔어요!', vi: '(1:05) Ôi trời, U-IE mua hết cà phê mang tới thật luôn kìa!' },
       { start: 115, end: 170, kr: '일단 사진 찍고 가자! 우리 이름표 떼기 해야 돼!', vi: '(1:55) Trước mắt chụp ảnh rồi đi nào! Chúng ta phải chơi xé bảng tên!' }
-    ]
-  },
-  {
-    id: 'scene-cafe-beg',
-    title: 'Shadowing cho người mới: Hội thoại Quán cà phê tốc độ chậm',
-    source: 'Korean with Ina · Beginner Cafe Dialogue',
-    level: 'Sơ cấp 1 (A1–A2 · Tốc độ chậm)',
-    youtubeId: '70xrjnXJmng',
-    youtubeSearchUrl: 'https://www.youtube.com/watch?v=70xrjnXJmng',
-    backdrop: '🎧',
-    cultureNote: 'Video thiết kế chuyên cho người mới luyện Shadowing gọi đồ uống tại quán cà phê Hàn Quốc. Bật phụ đề CC tiếng Hàn ngay trên video để nhại theo từng nhịp!',
-    lines: [
-      { start: 0, end: 35, kr: '어서 오세요! 무엇을 도와드릴까요?', vi: 'Xin chào quý khách! Tôi có thể giúp gì cho bạn ạ?' },
-      { start: 35, end: 75, kr: '따뜻한 카페라떼 한 잔 주세요.', vi: 'Cho tôi một ly Cafe Latte nóng ạ.' },
-      { start: 75, end: 115, kr: '여기서 드시고 가세요, 아니면 가져가세요?', vi: 'Bạn dùng tại quán hay mang đi ạ?' },
-      { start: 115, end: 155, kr: '잠시만 기다려 주세요. 금방 준비해 드릴게요.', vi: 'Vui lòng đợi một chút ạ. Tôi sẽ chuẩn bị ngay cho bạn.' }
     ]
   }
 ];

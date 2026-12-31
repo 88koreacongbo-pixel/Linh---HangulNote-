@@ -808,7 +808,7 @@ function initGlobalEvents() {
       swReloaded = true;
       window.location.reload();
     });
-    navigator.serviceWorker.register('./sw.js?v=26', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=27', { updateViaCache: 'none' })
       .then((reg) => {
         reg.update().catch(() => {});
         // Periodically check for updates when user returns to installed PWA app

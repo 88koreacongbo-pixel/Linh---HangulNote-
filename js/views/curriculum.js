@@ -8,6 +8,7 @@ import { HANGUL_STARTER, KCULTURE_BITES, GRAMMAR_LIST } from '../data.js';
 import { TEXTBOOK_SLIDES, VOCAB_IMAGES } from '../data_extra.js';
 import { FULL_TEXTBOOK_LESSONS } from '../textbook_full.js';
 import { SEOUL_LESSON_LIST, SEOUL_FULL_TEXTBOOK } from '../seoul_textbook_full.js';
+import { SEOUL_K1_LECTURES } from '../seoul_k1_lectures.js';
 import { speakKorean, startKoreanRecognition, gradeWritingAI } from '../ai.js';
 import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 import { PHONETIC_RULES, analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
@@ -15,6 +16,10 @@ import { PHONETIC_RULES, analyzePhonetics, makeInteractiveKorean } from '../phon
 let textbookTrack = 'tonghop'; // 'tonghop' | 'seoul'
 let activeTab = '1';
 let cultureIdx = 0;
+let showBookPage = false; // Show textbook page / PDF alongside the 7 slides!
+let bookPageMode = 'ebook'; // 'ebook' | 'pdf'
+let bookPageSize = 'md'; // 'sm' | 'md' | 'lg'
+let localBookPdfUrls = {}; // { [bookKey]: blobUrl }
 
 // 7-Slide Textbook Player state
 let activeLessonId = null;
@@ -272,6 +277,135 @@ export function renderCurriculum(container, ctx) {
   });
 }
 
+// Map Seoul 1A lessons to their real Google Drive Slide PDFs automatically
+const SEOUL_DEFAULT_PDFS = {
+  'seoul-1a-1': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b5')?.slideEmbed || '',
+  'seoul-1a-2': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b6')?.slideEmbed || '',
+  'seoul-1a-3': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b8')?.slideEmbed || '',
+  'seoul-1a-4': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b7')?.slideEmbed || '',
+  'seoul-1a-5': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b10')?.slideEmbed || '',
+  'seoul-1a-6': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b9')?.slideEmbed || ''
+};
+
+function toDrivePdfEmbed(raw) {
+  const s = (raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/\/d\/([A-Za-z0-9_-]+)/);
+  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
+  return s;
+}
+
+function renderBookPagePanelHTML(lesson, data) {
+  const bookKey = lesson.book || lesson.id;
+  const savedMap = store.state.settings.textbookPdfs || {};
+  const customRaw = savedMap[lesson.id] || savedMap[bookKey] || '';
+  const defaultPdf = SEOUL_DEFAULT_PDFS[lesson.id] || '';
+  const localPdf = localBookPdfUrls[lesson.id] || localBookPdfUrls[bookKey] || '';
+  const activePdfEmbed = localPdf || (customRaw ? toDrivePdfEmbed(customRaw) : defaultPdf);
+  const frameH = bookPageSize === 'sm' ? 'h-[260px]' : bookPageSize === 'md' ? 'h-[380px] sm:h-[440px]' : 'h-[560px]';
+
+  return `
+    <div class="hn-card p-4 border-2 border-[#15535e]/40 bg-[#fdfbf7] space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e8dfd1]">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-extrabold text-[#15535e]">📖 Trang sách — ${data.bookRef}</span>
+          <div class="inline-flex rounded-lg border border-[#e1ebea] bg-white overflow-hidden text-[11px]">
+            <button data-bp-mode="ebook" class="px-2.5 py-1 font-bold cursor-pointer ${bookPageMode === 'ebook' ? 'bg-[#15535e] text-white' : 'text-[#607377]'}">📄 Trang sách điện tử</button>
+            <button data-bp-mode="pdf" class="px-2.5 py-1 font-bold cursor-pointer ${bookPageMode === 'pdf' ? 'bg-[#15535e] text-white' : 'text-[#607377]'}">📑 PDF sách gốc ${activePdfEmbed ? '✓' : ''}</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <div class="inline-flex rounded-lg border border-[#e1ebea] bg-white overflow-hidden">
+            ${[{ id: 'sm', label: 'Nhỏ' }, { id: 'md', label: 'Vừa' }, { id: 'lg', label: 'To' }].map((sz) => `
+              <button data-bp-size="${sz.id}" class="px-2 py-1 font-bold cursor-pointer ${bookPageSize === sz.id ? 'bg-[#15535e] text-white' : 'text-[#607377]'}">${sz.label}</button>
+            `).join('')}
+          </div>
+          <button id="tb-close-book" class="hn-btn-outline px-2 py-1 text-[11px] cursor-pointer">✕ Ẩn sách</button>
+        </div>
+      </div>
+
+      ${bookPageMode === 'ebook' ? `
+        <div class="${frameH} overflow-y-auto pr-1 space-y-3 rounded-xl bg-[#fffef9] border border-[#e8dfd1] p-4 shadow-inner">
+          <div class="flex items-center justify-between border-b border-[#e8dfd1] pb-2">
+            <div class="font-extrabold text-sm sm:text-base text-[#172b30]">${data.lessonTitle}</div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-amber">Chạm bất kỳ từ tiếng Hàn để tra</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="space-y-1.5">
+              <div class="font-extrabold text-[#15535e] uppercase">1. 어휘 (Từ vựng trong bài)</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${(data.vocab || []).map((v) => `
+                  <div class="p-1.5 rounded-lg bg-[#f9f6ef] border border-[#ece4d6]">
+                    <div class="kr font-bold text-[#172b30]">${makeInteractiveKorean(v.kr)}</div>
+                    <div class="text-[11px] text-[#607377]">${v.vi}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="font-extrabold text-[#15535e] uppercase">2. 문법 (Ngữ pháp trọng tâm)</div>
+              ${(data.grammars || []).map((g) => `
+                <div class="p-2 rounded-lg bg-[#f9f6ef] border border-[#ece4d6] space-y-1">
+                  <div class="font-extrabold kr text-[#15535e]">${g.title}</div>
+                  <div class="text-[11px] text-[#2b1d23]">${g.desc}</div>
+                  ${(g.examples || []).map((ex) => `
+                    <div class="text-[11px] kr text-[#172b30]">• ${makeInteractiveKorean(ex.kr)} <span class="text-[#607377]">(${ex.vi})</span></div>
+                  `).join('')}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          ${(data.speakingDialogues || []).length ? `
+            <div class="space-y-1.5 pt-2 border-t border-[#e8dfd1] text-xs">
+              <div class="font-extrabold text-[#15535e] uppercase">3. 대화 (Hội thoại trong sách)</div>
+              ${data.speakingDialogues.map((d) => `
+                <div class="p-2.5 rounded-lg bg-[#f4f7f7] border border-[#e1ebea] space-y-1">
+                  <div class="font-bold text-[#172b30]">${d.title}</div>
+                  ${d.lines.map((ln) => `
+                    <div class="kr text-[#172b30]"><strong>${ln.speaker}:</strong> ${makeInteractiveKorean(ln.kr)} <span class="text-[#607377] text-[11px]">— ${ln.vi}</span></div>
+                  `).join('')}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${data.readingPassage ? `
+            <div class="space-y-1 pt-2 border-t border-[#e8dfd1] text-xs">
+              <div class="font-extrabold text-[#15535e] uppercase">4. 읽기 (Bài đọc trong sách)</div>
+              <div class="p-2.5 rounded-lg bg-[#f9f6ef] border border-[#ece4d6] kr text-sm font-semibold leading-relaxed text-[#172b30]">${makeInteractiveKorean(data.readingPassage.kr)}</div>
+              <div class="text-[11px] text-[#607377]">🇻🇳 ${data.readingPassage.vi}</div>
+            </div>
+          ` : ''}
+        </div>
+      ` : `
+        <div class="space-y-2.5">
+          ${activePdfEmbed ? `
+            <div class="${frameH} rounded-xl overflow-hidden border border-[#e1ebea] bg-white">
+              <iframe src="${activePdfEmbed}" class="w-full h-full" allow="autoplay"></iframe>
+            </div>
+          ` : `
+            <div class="p-4 rounded-xl bg-white border border-dashed border-[#c7d7d9] text-center text-xs text-[#607377] space-y-1.5">
+              <div class="font-bold text-[#172b30]">Chưa gắn file PDF sách gốc cho bộ này</div>
+              <div>Bạn có thể dán link Google Drive PDF sách giấy (Tổng hợp / Seoul) hoặc chọn file <code>.pdf</code> có sẵn trên điện thoại bên dưới — app sẽ tự nhớ cho cả quyển!</div>
+            </div>
+          `}
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <input id="tb-pdf-url" type="text" value="${customRaw}" placeholder="Dán link Google Drive PDF sách này..." class="flex-1 min-w-[180px] px-3 py-1.5 border border-[#e1ebea] rounded-xl bg-white" />
+            <button id="tb-save-pdf-url" class="hn-btn-primary px-3 py-1.5 cursor-pointer">Lưu link PDF</button>
+            <label class="hn-btn-outline px-3 py-1.5 cursor-pointer">
+              📁 Mở PDF từ máy
+              <input id="tb-local-pdf" type="file" accept="application/pdf" class="hidden" />
+            </label>
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+}
+
 // ===== 7-SLIDE FULL TEXTBOOK + WORKBOOK PLAYER =====
 function renderTextbook7SlidePlayer(container, lesson, ctx) {
   const data = getFullTextbookLesson(lesson);
@@ -290,7 +424,10 @@ function renderTextbook7SlidePlayer(container, lesson, ctx) {
       <div class="hn-card p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button id="tb-back" class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">← Quay lại Giáo trình</button>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="tb-toggle-book" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${showBookPage ? 'bg-[#15535e] text-white' : 'hn-btn-soft'}">
+              📖 ${showBookPage ? 'Đang mở trang sách' : 'Hiện trang sách song song'}
+            </button>
             <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">${data.bookRef}</span>
             <span class="text-xs font-bold text-[#15535e]">Phần ${currentSlide} / 7</span>
           </div>
@@ -309,6 +446,8 @@ function renderTextbook7SlidePlayer(container, lesson, ctx) {
           `).join('')}
         </div>
       </div>
+
+      ${showBookPage ? renderBookPagePanelHTML(lesson, data) : ''}
 
       <div class="hn-card p-5 space-y-4" id="tb-slide-canvas"></div>
 
@@ -329,6 +468,33 @@ function renderTextbook7SlidePlayer(container, lesson, ctx) {
   else renderS7CultureFinish(canvas, lesson, data, ctx);
 
   document.getElementById('tb-back')?.addEventListener('click', () => { activeLessonId = null; renderCurriculum(container, ctx); });
+  document.getElementById('tb-toggle-book')?.addEventListener('click', () => { showBookPage = !showBookPage; renderCurriculum(container, ctx); });
+  document.getElementById('tb-close-book')?.addEventListener('click', () => { showBookPage = false; renderCurriculum(container, ctx); });
+  container.querySelectorAll('[data-bp-mode]').forEach((b) =>
+    b.addEventListener('click', () => { bookPageMode = b.dataset.bpMode; renderCurriculum(container, ctx); })
+  );
+  container.querySelectorAll('[data-bp-size]').forEach((b) =>
+    b.addEventListener('click', () => { bookPageSize = b.dataset.bpSize; renderCurriculum(container, ctx); })
+  );
+  document.getElementById('tb-save-pdf-url')?.addEventListener('click', () => {
+    const val = document.getElementById('tb-pdf-url')?.value.trim() || '';
+    const map = { ...(store.state.settings.textbookPdfs || {}) };
+    const bookKey = lesson.book || lesson.id;
+    if (val) map[bookKey] = val;
+    else delete map[bookKey];
+    store.updateSettings({ textbookPdfs: map });
+    ctx.showToast(val ? 'Đã lưu link PDF sách gốc cho bộ sách này!' : 'Đã xoá link PDF.', 'success');
+    renderCurriculum(container, ctx);
+  });
+  document.getElementById('tb-local-pdf')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const bookKey = lesson.book || lesson.id;
+    localBookPdfUrls[bookKey] = URL.createObjectURL(file);
+    bookPageMode = 'pdf';
+    ctx.showToast(`Đã mở file PDF "${file.name}"!`, 'success');
+    renderCurriculum(container, ctx);
+  });
   container.querySelectorAll('[data-tb-slide]').forEach((b) =>
     b.addEventListener('click', () => { currentSlide = Number(b.dataset.tbSlide); renderCurriculum(container, ctx); })
   );

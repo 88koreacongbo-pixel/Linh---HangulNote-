@@ -4,10 +4,12 @@ import { store } from '../store.js';
 import { RUNNING_MAN_SCENES } from '../data_extra.js';
 import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
 import { speakKorean, startKoreanRecognition, startAudioRecorderOnly } from '../ai.js';
-import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
+import { evaluateReadingSpeech, renderSpeechEvalCardHTML, renderGrammarAndVocabAnalysisHTML, renderIntonationAndPhoneticsHTML } from '../reading_analyzer.js';
 
 let selectedSceneId = null;
 let activeLineIdx = 0;
+let diffFilter = 'all'; // 'all' | '1' | '2' | '3'
+let studyTab = 'speak'; // 'speak' | 'write' | 'grammar' | 'intonation'
 let speed = 1.0;
 let videoSize = 'lg'; // 'sm' | 'md' | 'lg'
 let showKr = true;
@@ -24,6 +26,70 @@ let shadowScore = null;
 let attachedVideoUrl = '';
 let attachedLocalVideo = '';
 let pausedForReading = false;
+let dictationVals = {}; // { [`${sceneId}-${idx}`]: string }
+let dictationEvals = {}; // { [`${sceneId}-${idx}`]: evalObj }
+let transVals = {}; // { [`${sceneId}-${idx}`]: string }
+let transChecked = {}; // { [`${sceneId}-${idx}`]: bool }
+
+// Persistent Shadowing Progress ("Lưu lại đoạn đã học & buổi sau học tiếp")
+function getShadowProgress() {
+  if (!store.state.shadowingProgress) {
+    store.state.shadowingProgress = { lastSceneId: null, lastLineIdx: 0, completedLines: {}, updatedAt: null };
+  }
+  return store.state.shadowingProgress;
+}
+
+function saveShadowCursor(sceneId, lineIdx) {
+  const prog = getShadowProgress();
+  prog.lastSceneId = sceneId;
+  prog.lastLineIdx = lineIdx;
+  prog.updatedAt = new Date().toISOString();
+  store.save();
+}
+
+function markLineCompleted(sceneId, lineIdx, toggle = false) {
+  const prog = getShadowProgress();
+  const arr = new Set(prog.completedLines[sceneId] || []);
+  if (toggle && arr.has(lineIdx)) arr.delete(lineIdx);
+  else arr.add(lineIdx);
+  prog.completedLines[sceneId] = Array.from(arr).sort((a, b) => a - b);
+  prog.lastSceneId = sceneId;
+  prog.lastLineIdx = lineIdx;
+  prog.updatedAt = new Date().toISOString();
+  store.save();
+}
+
+function gradeShadowDictation(userRaw, targetKr) {
+  const norm = (s) => (s || '').trim().replace(/[.?!,~·]+$/g, '').replace(/\s+/g, ' ').trim();
+  const compact = (s) => (s || '').replace(/[\s.?!,~·]/g, '');
+  const u = norm(userRaw);
+  const t = norm(targetKr);
+  if (!u) return { score: 0, verdict: 'Hãy gõ lại câu tiếng Hàn trước khi chấm.', wordChecks: [], spacingIssue: false };
+  if (u === t) {
+    return { score: 100, verdict: 'Chính xác 100%! Đúng cả chính tả và khoảng trắng.', wordChecks: t.split(' ').map((w) => ({ word: w, ok: true })), spacingIssue: false };
+  }
+  if (compact(u) === compact(t)) {
+    return { score: 88, verdict: 'Đúng hết chữ nhưng sai khoảng trắng (띄어쓰기)!', wordChecks: t.split(' ').map((w) => ({ word: w, ok: u.split(' ').includes(w) })), spacingIssue: true };
+  }
+  const expWords = t.split(' ').filter(Boolean);
+  const usrWords = u.split(' ').filter(Boolean);
+  const wordChecks = expWords.map((ew, i) => ({ word: ew, ok: usrWords[i] === ew || usrWords.includes(ew) }));
+  const expChars = Array.from(compact(t));
+  const usrChars = Array.from(compact(u));
+  let hits = 0;
+  const used = new Set();
+  for (const ch of expChars) {
+    const p = usrChars.findIndex((uc, idx) => uc === ch && !used.has(idx));
+    if (p >= 0) { used.add(p); hits++; }
+  }
+  const score = expChars.length ? Math.round((hits / Math.max(expChars.length, usrChars.length)) * 100) : 0;
+  return {
+    score,
+    verdict: score >= 75 ? `Gần đúng (${score}%) — sửa các từ tô đỏ bên dưới!` : `Đạt ${score}% — đối chiếu kỹ từng từ với câu chuẩn nhé.`,
+    wordChecks,
+    spacingIssue: false
+  };
+}
 
 // YouTube IFrame API singleton state
 let ytApiReadyPromise = null;
@@ -110,43 +176,87 @@ function rewindVideo(seconds = 3) {
 }
 
 export function renderShadowing(container, ctx) {
-  const scenes = [...RUNNING_MAN_SCENES, ...store.getAllScenes()];
-  if (!selectedSceneId || !scenes.some((s) => s.id === selectedSceneId)) {
-    selectedSceneId = scenes[0].id;
+  const allScenes = [...RUNNING_MAN_SCENES, ...store.getAllScenes()].sort((a, b) => (a.difficulty || 2) - (b.difficulty || 2));
+  const prog = getShadowProgress();
+
+  // Auto-restore last studied scene & line on first open
+  if (!selectedSceneId) {
+    if (prog.lastSceneId && allScenes.some((s) => s.id === prog.lastSceneId)) {
+      selectedSceneId = prog.lastSceneId;
+      activeLineIdx = prog.lastLineIdx || 0;
+    } else {
+      selectedSceneId = allScenes[0].id;
+    }
+  } else if (!allScenes.some((s) => s.id === selectedSceneId)) {
+    selectedSceneId = allScenes[0].id;
+    activeLineIdx = 0;
   }
-  const scene = scenes.find((s) => s.id === selectedSceneId);
+
+  const scenes = diffFilter === 'all' ? allScenes : allScenes.filter((s) => String(s.difficulty || 2) === diffFilter);
+  const scene = allScenes.find((s) => s.id === selectedSceneId) || allScenes[0];
+  if (activeLineIdx >= scene.lines.length) activeLineIdx = 0;
   const line = scene.lines[activeLineIdx] || scene.lines[0];
   const linePh = analyzePhonetics(line.kr);
+  const lineKey = `${scene.id}-${activeLineIdx}`;
+  const completedSet = new Set(prog.completedLines[scene.id] || []);
+  const isCurrentDone = completedSet.has(activeLineIdx);
   const activeYtId = attachedVideoUrl || scene.youtubeId;
+  const resumeScene = prog.lastSceneId ? allScenes.find((s) => s.id === prog.lastSceneId) : null;
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <!-- Left Scene List -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pb-16">
+      <!-- Left Scene List (Sorted Easy -> Hard + Saved Progress) -->
       <div class="lg:col-span-4 hn-card p-4 space-y-3">
         <div class="flex items-center justify-between">
           <div>
-            <div class="text-xs font-bold text-[#607377] uppercase">Kho video Shadowing có sẵn</div>
-            <div class="text-[11px] text-[#607377]">Tự hiện câu tiếng Hàn khớp video & tự dừng để đọc</div>
+            <div class="text-xs font-bold text-[#607377] uppercase">Kho video Shadowing (Dễ → Khó)</div>
+            <div class="text-[11px] text-[#607377]">Tự lưu đoạn đã học để buổi sau học tiếp</div>
           </div>
           <button id="btn-import-srt" class="hn-btn-soft px-2.5 py-1 text-xs cursor-pointer">+ Nhập .SRT</button>
         </div>
-        <div class="space-y-2 max-h-[65vh] overflow-y-auto pr-1">
-          ${scenes.map((s) => `
-            <button data-scene-id="${s.id}" class="w-full text-left p-3 rounded-xl border cursor-pointer transition ${
-              s.id === scene.id ? 'bg-[#e7f2f3] border-[#15535e] shadow-xs' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
-            }">
-              <div class="flex items-center gap-2.5">
-                <span class="text-xl shrink-0">${s.backdrop || '🎬'}</span>
-                <div class="min-w-0 flex-1">
-                  <div class="font-bold text-xs sm:text-sm text-[#172b30] line-clamp-2">${s.title}</div>
-                  <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#607377]">
-                    <span class="truncate">${s.source}</span>
-                    ${s.youtubeId ? `<span class="px-1.5 py-0.2 rounded bg-[#f7ffe0] text-[#4c6b22] font-bold text-[10px] shrink-0">▶ ${s.lines.length} câu</span>` : ''}
+
+        ${resumeScene ? `
+          <button id="sh-resume-last" class="w-full text-left p-2.5 rounded-xl bg-[#f7ffe0] border border-[#b9d999] text-xs cursor-pointer hover:brightness-95 transition">
+            <div class="font-extrabold text-[#4c6b22]">🔖 Học tiếp buổi trước (Câu ${(prog.lastLineIdx || 0) + 1}/${resumeScene.lines.length})</div>
+            <div class="text-[11px] text-[#2b1d23] truncate mt-0.5">${resumeScene.title}</div>
+          </button>
+        ` : ''}
+
+        <!-- Difficulty Filter Pills -->
+        <div class="grid grid-cols-4 gap-1 text-[11px]">
+          ${[
+            { id: 'all', label: 'Tất cả' },
+            { id: '1', label: '🟢 Dễ' },
+            { id: '2', label: '🟡 Vừa' },
+            { id: '3', label: '🔴 Khó' }
+          ].map((f) => `
+            <button data-sh-diff="${f.id}" class="py-1.5 rounded-lg font-bold cursor-pointer transition ${
+              diffFilter === f.id ? 'bg-[#15535e] text-white' : 'bg-[#f4f7f7] text-[#607377] hover:bg-[#e7f2f3]'
+            }">${f.label}</button>
+          `).join('')}
+        </div>
+
+        <div class="space-y-2 max-h-[62vh] overflow-y-auto pr-1">
+          ${scenes.map((s) => {
+            const doneCnt = (prog.completedLines[s.id] || []).length;
+            return `
+              <button data-scene-id="${s.id}" class="w-full text-left p-3 rounded-xl border cursor-pointer transition ${
+                s.id === scene.id ? 'bg-[#e7f2f3] border-[#15535e] shadow-xs' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
+              }">
+                <div class="flex items-start gap-2.5">
+                  <span class="text-xl shrink-0">${s.backdrop || '🎬'}</span>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex flex-wrap items-center gap-1">
+                      <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white border border-[#e1ebea] text-[#172b30]">${s.diffLabel || '🟡 Trung bình'}</span>
+                      ${doneCnt > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full badge-sage">✓ ${doneCnt}/${s.lines.length}</span>` : `<span class="text-[10px] text-[#607377]">${s.lines.length} câu</span>`}
+                    </div>
+                    <div class="font-bold text-xs sm:text-sm text-[#172b30] line-clamp-2">${s.title}</div>
+                    <div class="text-[11px] text-[#607377] truncate">${s.source}</div>
                   </div>
                 </div>
-              </div>
-            </button>
-          `).join('')}
+              </button>
+            `;
+          }).join('')}
         </div>
       </div>
 
@@ -271,7 +381,96 @@ export function renderShadowing(container, ctx) {
               </div>
             </div>
 
+            <!-- Save Progress Bar for Current Sentence -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#e1ebea] text-xs">
+              <span class="text-[#607377]">Tiến độ video này: <strong class="text-[#15535e]">${completedSet.size}/${scene.lines.length} câu đã học</strong></span>
+              <button id="sh-mark-done" class="px-3 py-1.5 rounded-xl font-bold cursor-pointer transition ${
+                isCurrentDone ? 'bg-[#f7ffe0] border border-[#4c6b22] text-[#4c6b22]' : 'hn-btn-soft'
+              }">
+                ${isCurrentDone ? '✅ Đã lưu hoàn thành câu này' : '💾 Đánh dấu đã học xong câu này & Lưu'}
+              </button>
+            </div>
+
             ${shadowScore ? renderSpeechEvalCardHTML(shadowScore, { compact: true }) : ''}
+
+            <!-- 5-in-1 Per-Sentence Study Workbench -->
+            <div class="pt-2 border-t border-[#e1ebea] space-y-3">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+                ${[
+                  { id: 'speak', label: '1. 🎤 Nói & Chấm' },
+                  { id: 'write', label: '2. ✍️ Viết lại & Dịch' },
+                  { id: 'grammar', label: '3. 📐 Ngữ pháp' },
+                  { id: 'intonation', label: '4. 🎵 Ngữ điệu & Nối âm' }
+                ].map((tab) => `
+                  <button data-sh-stab="${tab.id}" class="py-2 px-2 rounded-xl font-bold cursor-pointer transition ${
+                    studyTab === tab.id ? 'bg-[#15535e] text-white' : 'bg-[#f4f7f7] text-[#607377] hover:bg-[#e7f2f3]'
+                  }">${tab.label}</button>
+                `).join('')}
+              </div>
+
+              ${studyTab === 'speak' ? `
+                <div class="p-3 rounded-xl bg-[#f9fbfb] border border-[#e1ebea] text-xs space-y-1.5">
+                  <div class="font-bold text-[#15535e]">🎤 Luyện nói câu ${activeLineIdx + 1}:</div>
+                  <div class="text-[#607377]">Bấm <strong>▶ Phát câu này</strong> để nghe ngữ cảnh trong video (video tự dừng cuối câu) → bấm <strong>🎤 Chấm Shadowing</strong> để chấm phát âm từng âm tiết, hoặc <strong>🎙️ Thu nghe lại</strong> để so giọng mình với bản gốc!</div>
+                </div>
+              ` : studyTab === 'write' ? (() => {
+                const dVal = dictationVals[lineKey] || '';
+                const dEv = dictationEvals[lineKey];
+                const tVal = transVals[lineKey] || '';
+                const tChk = transChecked[lineKey];
+                return `
+                  <div class="space-y-3 text-xs">
+                    <!-- Dictation / Rewrite Korean Sentence -->
+                    <div class="p-3.5 rounded-xl bg-[#fdfbf7] border border-[#e1ebea] space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-extrabold text-[#15535e]">✍️ Luyện viết lại câu tiếng Hàn (Chính tả & Khoảng trắng)</span>
+                        <button id="sh-write-kb" class="hn-btn-outline px-2 py-0.5 text-[11px] cursor-pointer">⌨️ Phím Hàn</button>
+                      </div>
+                      <input id="sh-dictation-in" type="text" value="${dVal.replace(/"/g, '&quot;')}" placeholder="Nghe video rồi gõ lại câu tiếng Hàn tại đây..." class="w-full px-3 py-2 text-sm kr border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]" />
+                      <div class="flex flex-wrap items-center gap-2">
+                        <button id="sh-dictation-check" class="hn-btn-primary px-3.5 py-1.5 text-xs cursor-pointer">✓ Chấm viết câu</button>
+                        <button id="sh-dictation-play" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">🔊 Nghe đọc lại chậm</button>
+                      </div>
+                      ${dEv ? `
+                        <div class="p-2.5 rounded-xl bg-white border border-[#e1ebea] space-y-1.5">
+                          <div class="font-extrabold ${dEv.score === 100 ? 'text-[#4c6b22]' : dEv.score >= 75 ? 'text-[#9a6300]' : 'text-[#a83d5d]'}">
+                            Điểm viết: ${dEv.score}/100 — ${dEv.verdict}
+                          </div>
+                          ${dEv.wordChecks.length ? `
+                            <div class="flex flex-wrap gap-1">
+                              ${dEv.wordChecks.map((w) => `<span class="px-2 py-0.5 rounded-md kr font-bold ${w.ok ? 'badge-sage' : 'badge-rose'}">${w.ok ? '✓' : '✗'} ${w.word}</span>`).join('')}
+                            </div>
+                          ` : ''}
+                          <div class="text-[#15535e] font-bold kr pt-1 border-t border-[#f0f0f0]">Câu chuẩn: ${line.kr}</div>
+                        </div>
+                      ` : ''}
+                    </div>
+
+                    <!-- Vietnamese Translation Practice -->
+                    <div class="p-3.5 rounded-xl bg-white border border-[#e1ebea] space-y-2">
+                      <div class="font-extrabold text-[#15535e]">🇻🇳 Luyện dịch câu này sang tiếng Việt</div>
+                      <input id="sh-trans-in" type="text" value="${tVal.replace(/"/g, '&quot;')}" placeholder="Tự gõ bản dịch tiếng Việt của bạn rồi bấm đối chiếu..." class="w-full px-3 py-2 text-xs border border-[#e1ebea] rounded-xl bg-[#f9fbfb]" />
+                      <button id="sh-trans-check" class="hn-btn-soft px-3.5 py-1.5 text-xs cursor-pointer">👁️ Đối chiếu bản dịch chuẩn</button>
+                      ${tChk ? `
+                        <div class="p-2.5 rounded-xl bg-[#f7ffe0]/80 border border-[#dce8b0] space-y-1">
+                          <div class="text-[#607377]">Bản dịch của bạn: <strong class="text-[#172b30]">${tVal || '(chưa nhập)'}</strong></div>
+                          <div class="text-[#4c6b22] font-bold">✓ Bản dịch chuẩn: ${line.vi}</div>
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              })() : studyTab === 'grammar' ? `
+                <div class="space-y-2">
+                  ${renderGrammarAndVocabAnalysisHTML(line.kr)}
+                </div>
+              ` : `
+                <div class="p-3.5 rounded-xl bg-[#fdfbf7] border border-[#e1ebea] space-y-2">
+                  <div class="font-extrabold text-xs text-[#15535e] uppercase">🎵 Phân tích ngữ điệu, cao độ & quy tắc nối âm câu ${activeLineIdx + 1}</div>
+                  ${renderIntonationAndPhoneticsHTML(evaluateReadingSpeech(line.kr, line.kr))}
+                </div>
+              `}
+            </div>
 
             <!-- Optional Custom Video / MP4 Attach -->
             <details class="rounded-xl border border-[#e1ebea] bg-[#f9fbfb] text-xs">
@@ -299,13 +498,17 @@ export function renderShadowing(container, ctx) {
             ${scene.lines.map((l, idx) => {
               const p = analyzePhonetics(l.kr);
               const isAct = idx === activeLineIdx;
+              const isDone = completedSet.has(idx);
               return `
                 <div data-pick-line="${idx}" class="p-3 rounded-xl border cursor-pointer transition ${
-                  isAct ? 'bg-[#e7f2f3] border-[#15535e]' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
+                  isAct ? 'bg-[#e7f2f3] border-[#15535e]' : isDone ? 'bg-[#f7ffe0]/40 border-[#b9d999]' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
                 }">
                   <div class="flex items-start justify-between gap-2">
                     <div class="space-y-0.5">
-                      <div class="text-[10px] font-bold text-[#607377]">Câu ${idx + 1} · ${formatSec(l.start)} – ${formatSec(l.end)}</div>
+                      <div class="flex items-center gap-1.5 text-[10px] font-bold text-[#607377]">
+                        <span>Câu ${idx + 1} · ${formatSec(l.start)} – ${formatSec(l.end)}</span>
+                        ${isDone ? '<span class="px-1.5 py-0.2 rounded-full badge-sage">✓ Đã học</span>' : ''}
+                      </div>
                       ${showKr ? `<div class="kr font-bold text-sm text-[#172b30]">${makeInteractiveKorean(l.kr)}</div>` : ''}
                       ${showPh ? `<div class="kr text-xs text-[#15535e]">[${p.phonetic}]</div>` : ''}
                       ${showVi ? `<div class="text-xs text-[#607377]">${l.vi}</div>` : ''}
@@ -346,6 +549,60 @@ export function renderShadowing(container, ctx) {
   }
 
   // Bindings
+  container.querySelectorAll('[data-sh-diff]').forEach((b) =>
+    b.addEventListener('click', () => {
+      diffFilter = b.dataset.shDiff;
+      renderShadowing(container, ctx);
+    })
+  );
+
+  document.getElementById('sh-resume-last')?.addEventListener('click', () => {
+    const p = getShadowProgress();
+    if (!p.lastSceneId) return;
+    selectedSceneId = p.lastSceneId;
+    activeLineIdx = p.lastLineIdx || 0;
+    shadowScore = null;
+    pausedForReading = false;
+    cleanupPlayer();
+    renderShadowing(container, ctx);
+    ctx.scrollToWorkspace?.('shadowing-workspace');
+    ctx.showToast(`🔖 Đã mở lại đúng Câu ${activeLineIdx + 1} của buổi học trước!`, 'success');
+  });
+
+  document.getElementById('sh-mark-done')?.addEventListener('click', () => {
+    markLineCompleted(scene.id, activeLineIdx, true);
+    const doneNow = (getShadowProgress().completedLines[scene.id] || []).includes(activeLineIdx);
+    ctx.showToast(doneNow ? `✅ Đã lưu hoàn thành Câu ${activeLineIdx + 1} — buổi sau sẽ tự mở tiếp!` : `Đã bỏ đánh dấu Câu ${activeLineIdx + 1}.`, doneNow ? 'success' : 'info');
+    renderShadowing(container, ctx);
+  });
+
+  container.querySelectorAll('[data-sh-stab]').forEach((b) =>
+    b.addEventListener('click', () => {
+      studyTab = b.dataset.shStab;
+      renderShadowing(container, ctx);
+    })
+  );
+
+  document.getElementById('sh-write-kb')?.addEventListener('click', () => ctx.toggleKoreanKeyboard?.(true));
+  document.getElementById('sh-dictation-in')?.addEventListener('input', (e) => {
+    dictationVals[lineKey] = e.target.value;
+  });
+  document.getElementById('sh-dictation-check')?.addEventListener('click', () => {
+    const ev = gradeShadowDictation(dictationVals[lineKey] || '', line.kr);
+    dictationEvals[lineKey] = ev;
+    if (ev.score === 100) markLineCompleted(scene.id, activeLineIdx, false);
+    ctx.showToast(ev.score === 100 ? '✓ Viết chính xác 100% — đã lưu tiến độ!' : `Điểm viết lại câu: ${ev.score}/100`, ev.score === 100 ? 'success' : 'info');
+    renderShadowing(container, ctx);
+  });
+  document.getElementById('sh-dictation-play')?.addEventListener('click', () => speakKorean(line.kr, 0.72));
+  document.getElementById('sh-trans-in')?.addEventListener('input', (e) => {
+    transVals[lineKey] = e.target.value;
+  });
+  document.getElementById('sh-trans-check')?.addEventListener('click', () => {
+    transChecked[lineKey] = true;
+    renderShadowing(container, ctx);
+  });
+
   document.getElementById('sh-apply-yt')?.addEventListener('click', () => {
     const raw = document.getElementById('sh-attach-yt').value.trim();
     if (!raw) return ctx.showToast('Hãy dán link YouTube (VD: youtube.com/watch?v=...).', 'error');
@@ -374,7 +631,12 @@ export function renderShadowing(container, ctx) {
       if (shadowMicHandle) { shadowMicHandle.stop(); shadowMicHandle = null; isShadowingMic = false; }
       if (replayRecHandle) { replayRecHandle.stop(); replayRecHandle = null; isReplayRec = false; }
       selectedSceneId = b.dataset.sceneId;
-      activeLineIdx = 0;
+      const doneArr = getShadowProgress().completedLines[selectedSceneId] || [];
+      const targetScene = allScenes.find((s) => s.id === selectedSceneId);
+      // Resume at first uncompleted line in this video!
+      const nextIdx = targetScene ? targetScene.lines.findIndex((_, idx) => !doneArr.includes(idx)) : 0;
+      activeLineIdx = nextIdx >= 0 ? nextIdx : 0;
+      saveShadowCursor(selectedSceneId, activeLineIdx);
       shadowScore = null;
       replayAudioUrl = null;
       pausedForReading = false;
@@ -391,6 +653,7 @@ export function renderShadowing(container, ctx) {
     el.addEventListener('click', (e) => {
       if (e.target.closest('.kr-token') || e.target.closest('button')) return;
       activeLineIdx = Number(el.dataset.pickLine);
+      saveShadowCursor(scene.id, activeLineIdx);
       shadowScore = null;
       pausedForReading = false;
       lastAutoPausedIdx = -1;
@@ -402,6 +665,7 @@ export function renderShadowing(container, ctx) {
       e.stopPropagation();
       const idx = Number(b.dataset.jumpLine);
       activeLineIdx = idx;
+      saveShadowCursor(scene.id, idx);
       shadowScore = null;
       updateSubtitleOverlay(scene, idx);
       seekAndPlayLine(scene.lines[idx], idx);
@@ -412,6 +676,7 @@ export function renderShadowing(container, ctx) {
       e.stopPropagation();
       const idx = Number(b.dataset.playLine);
       activeLineIdx = idx;
+      saveShadowCursor(scene.id, idx);
       speakKorean(scene.lines[idx].kr, speed);
     })
   );
@@ -429,6 +694,7 @@ export function renderShadowing(container, ctx) {
   document.getElementById('sh-rewind-3s')?.addEventListener('click', () => rewindVideo(3));
   document.getElementById('sh-prev')?.addEventListener('click', () => {
     activeLineIdx = Math.max(0, activeLineIdx - 1);
+    saveShadowCursor(scene.id, activeLineIdx);
     shadowScore = null;
     pausedForReading = false;
     lastAutoPausedIdx = -1;
@@ -437,6 +703,7 @@ export function renderShadowing(container, ctx) {
   });
   document.getElementById('sh-next')?.addEventListener('click', () => {
     activeLineIdx = Math.min(scene.lines.length - 1, activeLineIdx + 1);
+    saveShadowCursor(scene.id, activeLineIdx);
     shadowScore = null;
     pausedForReading = false;
     lastAutoPausedIdx = -1;
