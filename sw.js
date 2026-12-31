@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hangulnote-cache-v25';
+const CACHE_NAME = 'hangulnote-cache-v26';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

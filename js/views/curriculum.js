@@ -7,10 +7,12 @@ import { store } from '../store.js';
 import { HANGUL_STARTER, KCULTURE_BITES, GRAMMAR_LIST } from '../data.js';
 import { TEXTBOOK_SLIDES, VOCAB_IMAGES } from '../data_extra.js';
 import { FULL_TEXTBOOK_LESSONS } from '../textbook_full.js';
+import { SEOUL_LESSON_LIST, SEOUL_FULL_TEXTBOOK } from '../seoul_textbook_full.js';
 import { speakKorean, startKoreanRecognition, gradeWritingAI } from '../ai.js';
 import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 import { PHONETIC_RULES, analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
 
+let textbookTrack = 'tonghop'; // 'tonghop' | 'seoul'
 let activeTab = '1';
 let cultureIdx = 0;
 
@@ -35,7 +37,14 @@ let s3MicActive = false;
 let s3MicHandle = null;
 let s3SpeechEval = null;
 
+function getAllCombinedLessons() {
+  return [...store.getAllLessons(), ...SEOUL_LESSON_LIST];
+}
+
 function getFullTextbookLesson(lesson) {
+  if (SEOUL_FULL_TEXTBOOK[lesson.id]) {
+    return SEOUL_FULL_TEXTBOOK[lesson.id];
+  }
   if (FULL_TEXTBOOK_LESSONS[lesson.id]) {
     return FULL_TEXTBOOK_LESSONS[lesson.id];
   }
@@ -92,8 +101,9 @@ function getFullTextbookLesson(lesson) {
 }
 
 export function renderCurriculum(container, ctx) {
+  const allLessons = getAllCombinedLessons();
   if (activeLessonId) {
-    const lesson = store.getAllLessons().find((l) => l.id === activeLessonId);
+    const lesson = allLessons.find((l) => l.id === activeLessonId);
     if (lesson) {
       renderTextbook7SlidePlayer(container, lesson, ctx);
       return;
@@ -101,36 +111,66 @@ export function renderCurriculum(container, ctx) {
     activeLessonId = null;
   }
 
-  const lessons = store.getAllLessons();
   const dueCount = store.getDueSRSItems().length;
   const unresolvedErrors = store.state.errors.filter((e) => !e.resolved).length;
   const masteredCount = store.state.vocab.filter((v) => v.status === 'mastered').length;
   const bite = KCULTURE_BITES[cultureIdx % KCULTURE_BITES.length];
 
-  const tabs = [
-    { id: 'starter', label: 'Khởi động (Hangul)' },
-    { id: '1', label: 'Quyển 1' },
-    { id: '2', label: 'Quyển 2' },
-    { id: '3-6', label: 'Quyển 3–6' },
-    { id: 'external', label: 'Nguồn ngoài (Seoul SNU)' }
-  ];
+  const tabs = textbookTrack === 'seoul'
+    ? [
+        { id: 'starter', label: 'Khởi động (Hangul)' },
+        { id: 'seoul-1a', label: 'Seoul 1A (Bài 1–8)' },
+        { id: 'seoul-1b', label: 'Seoul 1B (Bài 9–16)' }
+      ]
+    : [
+        { id: 'starter', label: 'Khởi động (Hangul)' },
+        { id: '1', label: 'Quyển 1' },
+        { id: '2', label: 'Quyển 2' },
+        { id: '3-6', label: 'Quyển 3–6' },
+        { id: 'external', label: 'Nguồn ngoài' }
+      ];
+
+  if (!tabs.some((t) => t.id === activeTab)) {
+    activeTab = textbookTrack === 'seoul' ? 'seoul-1a' : '1';
+  }
 
   container.innerHTML = `
     <div class="space-y-5">
+      <!-- Textbook Track Selector: Tiếng Hàn Tổng Hợp vs Giáo trình Seoul -->
+      <div class="hn-card p-3.5 bg-[#fbfaf8] border-2 border-[#15535e]/30 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="text-[11px] font-extrabold text-[#15535e] uppercase tracking-wide">📚 Chọn bộ giáo trình bạn muốn học</div>
+          <div class="text-xs text-[#607377]">Cả 2 bộ đều có đủ <strong>7 Slide học như sách giấy + Sách bài tập Workbook + Nghe/Nói/Chấm viết</strong>.</div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button data-track="tonghop" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition ${
+            textbookTrack === 'tonghop' ? 'bg-[#15535e] text-white shadow-sm' : 'bg-white border border-[#e1ebea] text-[#172b30] hover:bg-[#f4f7f7]'
+          }">📘 Tiếng Hàn Tổng hợp (Q1–6)</button>
+          <button data-track="seoul" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition ${
+            textbookTrack === 'seoul' ? 'bg-[#15535e] text-white shadow-sm' : 'bg-white border border-[#e1ebea] text-[#172b30] hover:bg-[#f4f7f7]'
+          }">🏛️ Giáo trình Seoul (1A–1B · 16 bài)</button>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="hn-card p-4 lg:col-span-2 flex flex-col justify-between gap-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div class="text-xs font-semibold text-[#15535e] uppercase tracking-wide">Trình bày chuẩn 7 phần sách Tiếng Hàn Tổng hợp + Workbook</div>
-              <h2 class="text-lg font-extrabold text-[#172b30] mt-0.5">Tiếng Hàn Tổng hợp (xương sống) + Seoul+ SNU (bổ trợ)</h2>
+              <div class="text-xs font-semibold text-[#15535e] uppercase tracking-wide">
+                ${textbookTrack === 'seoul' ? 'Giáo trình Seoul (서울대 한국어 1A–1B) · Chuẩn 7 phần + Workbook' : 'Trình bày chuẩn 7 phần sách Tiếng Hàn Tổng hợp + Workbook'}
+              </div>
+              <h2 class="text-lg font-extrabold text-[#172b30] mt-0.5">
+                ${textbookTrack === 'seoul' ? 'Giáo trình Seoul (서울대 한국어 1A & 1B — Đủ 16 bài)' : 'Tiếng Hàn Tổng hợp (Quyển 1 → Quyển 6)'}
+              </h2>
               <p class="text-xs text-[#607377] mt-1">Bấm <strong>"📖 Học theo Slide"</strong> để học đủ 7 mục như sách giấy (kèm 🔊 Nghe ở mọi mục): Từ vựng & Viết từ → Ngữ pháp & Viết câu → Nói → Nghe → Đọc & Viết → Workbook → Văn hoá.</p>
             </div>
             <div class="flex flex-wrap gap-2">
+              ${textbookTrack === 'seoul' ? `<button id="cur-go-seoul-k1" class="hn-btn-soft px-3 py-2 text-xs font-bold cursor-pointer">🎬 Video & Slide K1</button>` : ''}
               <button id="cur-srs-btn" class="hn-btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
                 <i data-lucide="layers" class="w-3.5 h-3.5"></i> Ôn tập SRS (${dueCount})
               </button>
-              <button id="cur-import-btn" class="hn-btn-soft px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nhập nguồn ngoài
+              <button id="cur-import-btn" class="hn-btn-outline px-3 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nhập bài ngoài
               </button>
             </div>
           </div>
@@ -191,10 +231,19 @@ export function renderCurriculum(container, ctx) {
   const contentEl = document.getElementById('curriculum-content');
   if (activeTab === 'starter') renderStarterTab(contentEl);
   else {
-    const filtered = lessons.filter((l) => (activeTab === '3-6' ? ['3', '4', '5', '6'].includes(l.book) : l.book === activeTab));
+    const filtered = allLessons.filter((l) => (activeTab === '3-6' ? ['3', '4', '5', '6'].includes(l.book) : l.book === activeTab));
     renderLessonsGrid(contentEl, filtered, ctx);
   }
 
+  container.querySelectorAll('[data-track]').forEach((b) =>
+    b.addEventListener('click', () => {
+      textbookTrack = b.dataset.track;
+      activeTab = textbookTrack === 'seoul' ? 'seoul-1a' : '1';
+      renderCurriculum(container, ctx);
+      ctx.scrollToWorkspace?.('curriculum-content');
+    })
+  );
+  document.getElementById('cur-go-seoul-k1')?.addEventListener('click', () => ctx.navigate('seoul_k1'));
   document.getElementById('cur-srs-btn')?.addEventListener('click', ctx.openSRSModal);
   document.getElementById('cur-go-errors')?.addEventListener('click', () => ctx.navigate('notes'));
   document.getElementById('next-culture-btn')?.addEventListener('click', () => { cultureIdx += 1; renderCurriculum(container, ctx); });
@@ -216,6 +265,7 @@ export function renderCurriculum(container, ctx) {
     if (!title) return ctx.showToast('Vui lòng nhập tên bài học.', 'error');
     store.addCustomLesson({ title, source, group: 1, num: 99, topics: topics.length ? topics : ['Tự nhập'], topik: 'Bổ trợ' });
     modal.classList.add('hidden');
+    textbookTrack = 'tonghop';
     activeTab = 'external';
     ctx.showToast('Đã thêm bài học vào Nguồn ngoài!', 'success');
     renderCurriculum(container, ctx);
