@@ -526,8 +526,11 @@ function openSettingsModal() {
     </div>
 
     <div class="pt-4 border-t border-[#e1ebea] space-y-3">
-      <div class="font-bold text-sm text-[#172b30]">3. Sao lưu nhanh bằng file JSON (Không cần đăng nhập)</div>
+      <div class="font-bold text-sm text-[#172b30]">3. Cập nhật App điện thoại (PWA) & Sao lưu JSON</div>
       <div class="flex flex-wrap gap-2">
+        <button id="btn-force-pwa-update" class="hn-btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cập nhật App bản mới nhất
+        </button>
         <button id="btn-export-json" class="hn-btn-soft px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
           <i data-lucide="download" class="w-3.5 h-3.5"></i> Tải file Sao lưu JSON
         </button>
@@ -536,6 +539,7 @@ function openSettingsModal() {
           <input id="input-import-json" type="file" accept=".json" class="hidden" />
         </label>
       </div>
+      <div class="text-[11px] text-[#607377]">Bấm <strong>Cập nhật App bản mới nhất</strong> sẽ làm mới giao diện & tính năng mà <strong>không làm mất</strong> dữ liệu học tập đã lưu.</div>
     </div>
   `;
   lucide.createIcons();
@@ -620,6 +624,20 @@ function openSettingsModal() {
     } catch (err) {
       showToast(err.message, 'error');
     }
+  });
+  document.getElementById('btn-force-pwa-update')?.addEventListener('click', async () => {
+    showToast('Đang tải bản HangulNote mới nhất...');
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {}
+    window.location.href = `${window.location.pathname}?v=${Date.now()}`;
   });
   document.getElementById('btn-export-json')?.addEventListener('click', () => {
     const blob = new Blob([store.exportJSON()], { type: 'application/json' });
@@ -781,9 +799,23 @@ function initGlobalEvents() {
     handleTutorSubmit(val);
   });
 
-  // PWA Service Worker & Install Prompt
+  // PWA Service Worker Auto-Update (ensures installed phone app updates immediately) & Install Prompt
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (swReloaded) return;
+      swReloaded = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js?v=21', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        // Periodically check for updates when user returns to installed PWA app
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
   }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
