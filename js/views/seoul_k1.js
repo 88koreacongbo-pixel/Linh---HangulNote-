@@ -10,7 +10,10 @@ import { store } from '../store.js';
 const VUONUOM_COURSE_URL = 'https://vuonuomkhupho.com/learn/66';
 
 let selectedId = SEOUL_K1_LECTURES[0].id;
-let viewMode = 'vuonuom'; // 'vuonuom' | 'video' | 'slide' | 'both'
+let viewMode = 'vuonuom_slide'; // 'vuonuom_slide' | 'vuonuom' | 'video' | 'slide' | 'both'
+let pinVideoTop = false; // Sticky video on top for mobile while scrolling Slide/Notebook
+let showInlineNotebook = true; // Inline Notebook right inside Seoul K1!
+let k1ActiveNoteId = null;
 let showReviewPanel = true;
 let showSummaryPanel = true;
 let reviewAnswers = {};
@@ -27,6 +30,10 @@ let writeFreeEval = null;
 let writeFreeLoading = false;
 let personalSummaryNotes = {}; // { [lecId]: string }
 let sessionLocalVideo = {}; // { [lecId]: blobUrl }
+
+function esc(s) {
+  return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 
 function toEmbedVideoUrl(raw) {
   const s = (raw || '').trim();
@@ -108,6 +115,11 @@ export function renderSeoulK1(container, ctx) {
   const customRawUrl = customMap[lec.id] || '';
   const customEmbed = customRawUrl ? toEmbedVideoUrl(customRawUrl) : '';
   const localBlob = sessionLocalVideo[lec.id] || '';
+  const allNotes = store.state.notes || [];
+  if (!k1ActiveNoteId || !allNotes.some((n) => n.id === k1ActiveNoteId)) {
+    k1ActiveNoteId = allNotes[0]?.id || null;
+  }
+  const activeNote = allNotes.find((n) => n.id === k1ActiveNoteId);
 
   container.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -123,7 +135,7 @@ export function renderSeoulK1(container, ctx) {
 
         <div class="p-2.5 rounded-xl bg-[#e9f6f8] border border-[#9ed3dc] text-[11px] text-[#165363] space-y-1">
           <div class="font-bold">🎓 Nguồn video chính thức: Vườn Ươm Khu Phố (Khóa 66)</div>
-          <div>Nếu video Google Drive bị khoá quyền, dùng chế độ <strong>Vườn Ươm</strong> hoặc dán link video riêng cho từng buổi.</div>
+          <div>Hỗ trợ xem <strong>Vườn Ươm + Slide PDF + Vở ghi</strong> ngay trong cùng 1 màn hình, kèm nút <strong>📌 Ghim video</strong> tiện học trên điện thoại!</div>
         </div>
 
         <div class="space-y-1.5 max-h-[65vh] overflow-y-auto pr-1">
@@ -147,7 +159,7 @@ export function renderSeoulK1(container, ctx) {
         </div>
       </div>
 
-      <!-- Right: Embedded Video Record + Vườn Ươm Portal + Slide + Instant Review Exercises -->
+      <!-- Right: Embedded Video Record + Vườn Ươm Portal + Slide + Inline Notebook + Instant Review Exercises -->
       <div id="k1-workspace" class="lg:col-span-8 space-y-4 scroll-mt-20">
         <div class="hn-card p-5 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#e1ebea]">
@@ -160,98 +172,138 @@ export function renderSeoulK1(container, ctx) {
               <p class="text-xs text-[#607377] mt-0.5">${lec.details}</p>
             </div>
             <div class="flex flex-wrap gap-1.5">
-              <button id="k1-toggle-summary" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">
+              <button id="k1-toggle-inline-nb" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${showInlineNotebook ? 'bg-[#15535e] text-white' : 'hn-btn-soft'}">
+                📓 ${showInlineNotebook ? 'Đang hiện Vở ghi' : 'Mở Vở ghi ngay dưới'}
+              </button>
+              <button id="k1-toggle-summary" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">
                 ${showSummaryPanel ? '🙈 Ẩn tóm tắt' : '📋 Tóm tắt buổi học'}
               </button>
-              <button id="k1-toggle-review" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">
+              <button id="k1-toggle-review" class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">
                 ${showReviewPanel ? '🙈 Ẩn ôn tập' : '📝 Ôn tập 3 kỹ năng'}
               </button>
-              <button id="k1-open-notebook" class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">📓 Ghi vào Vở</button>
               ${lec.btvnUrl ? `<a href="${lec.btvnUrl}" target="_blank" rel="noopener" class="hn-btn-outline px-3 py-1.5 text-xs">📎 BTVN</a>` : ''}
             </div>
           </div>
 
-          <!-- Post-Video Structured Lesson Summary & 1-Click Save to Notes Bank -->
-          ${showSummaryPanel ? renderSummaryBoxHTML(lec, deep.summary, personalSummaryNotes[lec.id] || '') : ''}
-
           <!-- Media Source Mode Switcher -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap gap-1.5">
-              <button data-k1-mode="vuonuom" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'vuonuom' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎓 Vườn Ươm (Khóa 66)</button>
-              <button data-k1-mode="video" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'video' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎬 Video buổi học</button>
-              <button data-k1-mode="slide" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'slide' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">📄 Slide PDF</button>
-              <button data-k1-mode="both" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'both' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎬 + 📄 Song song</button>
+              <button data-k1-mode="vuonuom_slide" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'vuonuom_slide' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎓 Vườn Ươm + 📄 Slide</button>
+              <button data-k1-mode="vuonuom" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'vuonuom' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎓 Chỉ Vườn Ươm</button>
+              <button data-k1-mode="both" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'both' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎬 Video riêng + 📄 Slide</button>
+              <button data-k1-mode="slide" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'slide' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">📄 Chỉ Slide</button>
             </div>
-            <div class="flex gap-2 text-[11px]">
-              <a href="${VUONUOM_COURSE_URL}" target="_blank" rel="noopener" class="text-[#15535e] font-bold hover:underline">↗️ Mở Vườn Ươm</a>
-              ${lec.slideUrl ? `<a href="${lec.slideUrl}" target="_blank" rel="noopener" class="text-[#607377] font-semibold hover:underline">↗️ Slide</a>` : ''}
+            <div class="flex items-center gap-2 text-[11px]">
+              <button id="k1-pin-video" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer ${pinVideoTop ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}" title="Ghim khung video trên cùng khi cuộn xem Slide hoặc ghi Vở trên điện thoại">
+                📌 ${pinVideoTop ? 'Đang ghim Video' : 'Ghim Video'}
+              </button>
+              <a href="${VUONUOM_COURSE_URL}" target="_blank" rel="noopener" class="text-[#15535e] font-bold hover:underline">↗️ Vườn Ươm</a>
             </div>
           </div>
 
           <div class="space-y-4">
-            ${viewMode === 'vuonuom' ? `
-              <div class="p-4 rounded-2xl bg-[#f9fbfb] border border-[#e1ebea] space-y-3">
+            ${(viewMode === 'vuonuom' || viewMode === 'vuonuom_slide') ? `
+              <div class="${pinVideoTop ? 'sticky top-2 z-20 shadow-lg' : ''} p-3 rounded-2xl bg-white border border-[#e1ebea] space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div class="text-xs font-extrabold text-[#15535e]">🎓 Cổng học trực tuyến Vườn Ươm Khu Phố — Khóa 66</div>
-                    <p class="text-[11px] text-[#607377] mt-0.5">Đăng nhập Google trực tiếp trên trình duyệt của bạn để xem video Seoul K1 không bị khoá Google Drive.</p>
-                  </div>
-                  <a href="${VUONUOM_COURSE_URL}" target="_blank" rel="noopener" class="hn-btn-primary px-4 py-2 text-xs shrink-0">↗️ Mở khóa học Vườn Ươm</a>
+                  <div class="text-xs font-extrabold text-[#15535e]">🎓 Vườn Ươm Khu Phố — Khóa 66</div>
+                  <a href="${VUONUOM_COURSE_URL}" target="_blank" rel="noopener" class="hn-btn-primary px-3 py-1 text-[11px] shrink-0">↗️ Mở tab ngoài (Đăng nhập Google)</a>
                 </div>
-                <div class="aspect-video rounded-xl overflow-hidden border border-[#e1ebea] bg-white">
+                <div class="aspect-video rounded-xl overflow-hidden border border-[#e1ebea] bg-black">
                   <iframe class="w-full h-full" src="${VUONUOM_COURSE_URL}" title="Vườn Ươm Khu Phố - Khóa 66" allow="autoplay; fullscreen" allowfullscreen></iframe>
-                </div>
-                <div class="text-[11px] text-[#607377]">
-                  💡 Nếu khung trên yêu cầu đăng nhập Google (trình duyệt chặn đăng nhập trong iframe), hãy bấm nút <strong>"↗️ Mở khóa học Vườn Ươm"</strong> ở trên để mở tab song song, hoặc dán link video buổi ${lec.session} vào ô bên dưới để phát trực tiếp tại đây.
                 </div>
               </div>
             ` : ''}
 
             ${(viewMode === 'both' || viewMode === 'video') ? (
               localBlob ? `
-                <div class="space-y-1.5">
+                <div class="${pinVideoTop ? 'sticky top-2 z-20 bg-white p-2 rounded-2xl shadow-lg border border-[#e1ebea]' : ''} space-y-1.5">
                   <div class="text-xs font-bold text-[#15535e]">🎬 Video từ máy — ${lec.session}: ${lec.title}</div>
-                  <div class="aspect-video rounded-2xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm">
+                  <div class="aspect-video rounded-xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm">
                     <video src="${localBlob}" controls class="w-full h-full"></video>
                   </div>
                 </div>
               ` : (customEmbed || lec.videoEmbed) ? `
-                <div class="space-y-1.5">
-                  <div class="text-xs font-bold text-[#15535e]">🎬 Video Record — ${lec.session}: ${lec.title} ${customEmbed ? '(Link riêng của bạn)' : '(Drive)'}</div>
-                  <div class="aspect-video rounded-2xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm">
+                <div class="${pinVideoTop ? 'sticky top-2 z-20 bg-white p-2 rounded-2xl shadow-lg border border-[#e1ebea]' : ''} space-y-1.5">
+                  <div class="text-xs font-bold text-[#15535e]">🎬 Video — ${lec.session}: ${lec.title} ${customEmbed ? '(Link riêng)' : '(Drive)'}</div>
+                  <div class="aspect-video rounded-xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm">
                     <iframe class="w-full h-full" loading="lazy" src="${customEmbed || lec.videoEmbed}" allow="autoplay; fullscreen" allowfullscreen></iframe>
                   </div>
                 </div>
               ` : `
-                <div class="p-5 rounded-2xl bg-[#f4f7f7] border border-[#e1ebea] text-center space-y-2">
+                <div class="p-4 rounded-2xl bg-[#f4f7f7] border border-[#e1ebea] text-center space-y-2">
                   <div class="font-bold text-sm text-[#172b30]">${lec.session} chưa có link video trực tiếp</div>
                   <a href="${VUONUOM_COURSE_URL}" target="_blank" rel="noopener" class="inline-block hn-btn-primary px-4 py-2 text-xs">🎓 Xem trên Vườn Ươm Khu Phố (Khóa 66)</a>
                 </div>
               `
             ) : ''}
 
-            ${(viewMode === 'both' || viewMode === 'slide') && lec.slideEmbed ? `
+            ${(viewMode === 'vuonuom_slide' || viewMode === 'both' || viewMode === 'slide') && lec.slideEmbed ? `
               <div class="space-y-1.5">
-                <div class="text-xs font-bold text-[#15535e]">📄 Slide bài giảng — ${lec.session}</div>
-                <div class="h-[440px] rounded-2xl overflow-hidden border border-[#e1ebea] bg-[#fdfbf7] shadow-sm">
+                <div class="flex items-center justify-between">
+                  <div class="text-xs font-bold text-[#15535e]">📄 Slide bài giảng — ${lec.session}</div>
+                  ${lec.slideUrl ? `<a href="${lec.slideUrl}" target="_blank" rel="noopener" class="text-[11px] text-[#607377] font-semibold hover:underline">↗️ Mở Slide toàn màn hình</a>` : ''}
+                </div>
+                <div class="h-[380px] sm:h-[440px] rounded-2xl overflow-hidden border border-[#e1ebea] bg-[#fdfbf7] shadow-sm">
                   <iframe class="w-full h-full" loading="lazy" src="${lec.slideEmbed}" allow="autoplay"></iframe>
                 </div>
               </div>
             ` : ''}
 
+            <!-- Inline Notebook right under Video & Slide (Shows all saved pages!) -->
+            ${showInlineNotebook ? `
+              <div class="p-4 rounded-2xl bg-[#fbfaf8] border-2 border-[#e9bcc8] space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-extrabold text-[#15535e]">📓 Vở ghi bài ngay trong buổi học (Tự lưu & Đồng bộ)</div>
+                    <div class="text-[11px] text-[#607377]">Chọn 1 trong ${allNotes.length} trang vở đã lưu bên dưới hoặc tạo trang mới cho ${lec.session}.</div>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <button id="k1-nb-new-session" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">+ Trang ${lec.session}</button>
+                    <button id="k1-open-notebook" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">⬓ Mở vở nổi</button>
+                  </div>
+                </div>
+
+                <!-- Saved Notebook Pages Pills -->
+                <div class="space-y-1">
+                  <div class="text-[11px] font-bold text-[#607377]">📚 Các trang vở đã lưu (${allNotes.length}):</div>
+                  <div class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                    ${allNotes.map((n) => `
+                      <button data-k1-pick-note="${n.id}" class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition border ${
+                        n.id === k1ActiveNoteId ? 'bg-[#15535e] text-white border-[#15535e]' : 'bg-white text-[#172b30] border-[#e1ebea] hover:bg-[#f9edf1]'
+                      }">📄 ${esc(n.title)}</button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                ${activeNote ? `
+                  <div class="space-y-2">
+                    <div class="flex gap-1.5">
+                      <input id="k1-nb-title" type="text" value="${esc(activeNote.title)}" class="flex-1 px-3 py-1.5 text-xs font-bold border border-[#e1ebea] rounded-xl bg-white" />
+                      <button id="k1-nb-kb" class="hn-btn-outline px-2.5 py-1.5 text-xs cursor-pointer">⌨️ Phím Hàn</button>
+                      <button id="k1-nb-save" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">💾 Lưu vở</button>
+                    </div>
+                    <textarea id="k1-nb-body" rows="6" placeholder="Ghi bài giảng ${lec.session} tại đây..." class="w-full p-3 text-sm kr border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e]" style="background-color:#ffffff; background-image: repeating-linear-gradient(transparent, transparent 27px, #efe6e1 28px); line-height: 28px;">${esc(activeNote.content)}</textarea>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+
             <!-- Custom Video / MP4 Override for this Session -->
             <details class="rounded-xl border border-[#e1ebea] bg-[#fdfbf7] text-xs">
-              <summary class="px-3 py-2 font-semibold text-[#607377] cursor-pointer select-none">🔗 Gắn link video riêng (YouTube / Link lớp / MP4 máy) cho ${lec.session}</summary>
+              <summary class="px-3 py-2 font-semibold text-[#607377] cursor-pointer select-none">🔗 Gắn link video riêng (YouTube không công khai / Drive mở / File MP4 tải sẵn trên điện thoại) cho ${lec.session}</summary>
               <div class="p-3 pt-2 border-t border-[#e1ebea] flex flex-wrap items-center gap-2">
                 <input id="k1-custom-vid-url" type="text" value="${customRawUrl}" placeholder="Dán link video (YouTube, Drive mới, MP4...) cho ${lec.session}..." class="flex-1 min-w-[200px] px-3 py-1.5 text-xs border border-[#e1ebea] rounded-xl bg-white" />
                 <button id="k1-save-custom-vid" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">Lưu video</button>
                 <label class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">
-                  📁 Chọn MP4 máy
+                  📁 Chọn MP4 trên máy
                   <input id="k1-local-vid" type="file" accept="video/*" class="hidden" />
                 </label>
               </div>
             </details>
           </div>
+
+          <!-- Post-Video Structured Lesson Summary & 1-Click Save to Notes Bank -->
+          ${showSummaryPanel ? renderSummaryBoxHTML(lec, deep.summary, personalSummaryNotes[lec.id] || '') : ''}
         </div>
 
         <!-- Video-Segment Mastery Drill Generator ("Ở đoạn này của video, cho tôi thật nhiều bài tập đến lúc thành thạo") -->
@@ -425,6 +477,48 @@ export function renderSeoulK1(container, ctx) {
       ctx.scrollToWorkspace?.('k1-workspace');
     })
   );
+  document.getElementById('k1-toggle-inline-nb')?.addEventListener('click', () => {
+    showInlineNotebook = !showInlineNotebook;
+    renderSeoulK1(container, ctx);
+  });
+  document.getElementById('k1-pin-video')?.addEventListener('click', () => {
+    pinVideoTop = !pinVideoTop;
+    ctx.showToast(pinVideoTop ? '📌 Đã ghim khung Video trên cùng — bạn có thể cuộn xem Slide & ghi Vở bên dưới!' : 'Đã bỏ ghim khung Video.');
+    renderSeoulK1(container, ctx);
+  });
+  document.getElementById('k1-nb-new-session')?.addEventListener('click', () => {
+    store.addNote({
+      title: `Seoul K1 · ${lec.session}: ${lec.title}`,
+      content: `• Từ mới:\n• Ngữ pháp:\n• Ví dụ:\n`,
+      tag: 'Vở ghi Seoul K1'
+    });
+    k1ActiveNoteId = store.state.notes[0].id;
+    ctx.showToast(`Đã tạo trang vở mới cho ${lec.session}!`, 'success');
+    renderSeoulK1(container, ctx);
+  });
+  const saveK1InlineNote = (silent = false) => {
+    const n = store.state.notes.find((x) => x.id === k1ActiveNoteId);
+    if (!n) return;
+    const tEl = document.getElementById('k1-nb-title');
+    const bEl = document.getElementById('k1-nb-body');
+    if (tEl) n.title = tEl.value.trim() || n.title;
+    if (bEl) n.content = bEl.value;
+    store.save();
+    if (!silent) ctx.showToast('💾 Đã lưu trang vở!', 'success');
+  };
+  container.querySelectorAll('[data-k1-pick-note]').forEach((b) =>
+    b.addEventListener('click', () => {
+      saveK1InlineNote(true);
+      k1ActiveNoteId = b.dataset.k1PickNote;
+      renderSeoulK1(container, ctx);
+    })
+  );
+  document.getElementById('k1-nb-kb')?.addEventListener('click', () => ctx.toggleKoreanKeyboard?.(true));
+  document.getElementById('k1-nb-save')?.addEventListener('click', () => {
+    saveK1InlineNote(false);
+    renderSeoulK1(container, ctx);
+  });
+  document.getElementById('k1-nb-body')?.addEventListener('blur', () => saveK1InlineNote(true));
   document.getElementById('k1-save-custom-vid')?.addEventListener('click', () => {
     const val = document.getElementById('k1-custom-vid-url')?.value.trim() || '';
     const map = { ...(store.state.settings.seoulCustomVideos || {}) };

@@ -1,7 +1,7 @@
-// HangulNote — Persistent Floating Study Companion:
-// - Sticky YouTube Video Player (ANY channel: watch, shorts, live, playlist) + Lined Notebook IMMEDIATELY underneath
-// - 1-click Layout Switch: Vertical (Video trên · Vở dưới) OR Side-by-Side (Video trái · Vở phải)
-// - Always-visible Floating Action Bar (📺 Video & Vở ghi + ⌨️ Phím Hàn) across EVERY tab!
+// HangulNote — Global Notebook (All Saved Pages) & Video Companion available across EVERY tab!
+// - Accessible from Top Header ("📓 Vở") AND Floating Action Bar ("📓 Vở ghi") on mobile & desktop
+// - Shows ALL saved notebook pages ("Các trang vở đã lưu") with search, preview, create, rename, delete
+// - Mobile-friendly Half-Screen Bottom Sheet ("⬓ Nửa màn hình") so you can watch video on top & write below!
 
 import { store } from './store.js';
 import { toggleKoreanKeyboard } from './korean_keyboard.js';
@@ -29,9 +29,13 @@ const YOUTUBE_CURATED = [
 ];
 
 let dockOpen = false;
-let layoutMode = 'stack'; // 'stack' (Video trên · Vở dưới) | 'split' (Video trái · Vở phải)
-let embedInfo = null; // { type: 'video' | 'playlist', id, label }
-let recentVideos = []; // [{ type, id, label }]
+let dockTab = 'notebook'; // 'notebook' | 'video'
+let halfSheetMode = false; // Mobile-friendly bottom half sheet so video stays visible above
+let layoutMode = 'stack'; // 'stack' | 'split'
+let showSavedList = true;
+let noteSearch = '';
+let embedInfo = null;
+let recentVideos = [];
 let activeNoteId = null;
 let navigateRef = null;
 let toastRef = null;
@@ -40,7 +44,6 @@ function parseAnyYouTubeUrl(raw) {
   const s = (raw || '').trim();
   if (!s) return null;
 
-  // 1. Try URL API parsing for maximum reliability (handles m.youtube.com, music.youtube.com, &si=, etc.)
   try {
     const u = new URL(s.startsWith('http') ? s : `https://${s}`);
     const host = u.hostname.replace(/^www\./, '').toLowerCase();
@@ -62,7 +65,6 @@ function parseAnyYouTubeUrl(raw) {
       }
     }
 
-    // 2. Google Drive video link
     if (host.includes('drive.google.com')) {
       const dm = u.pathname.match(/\/d\/([A-Za-z0-9_-]+)/);
       if (dm) {
@@ -70,13 +72,11 @@ function parseAnyYouTubeUrl(raw) {
       }
     }
 
-    // 3. Facebook / TikTok / other video URL (fallback with external open button)
     if (host.includes('facebook.com') || host.includes('fb.watch') || host.includes('tiktok.com')) {
       return { type: 'external', id: s, rawUrl: s, label: host.includes('tiktok') ? 'TikTok Video' : 'Facebook Video' };
     }
   } catch {}
 
-  // 4. Bare 11-char YouTube Video ID
   if (/^[A-Za-z0-9_-]{11}$/.test(s)) {
     return { type: 'youtube', id: s, listId: '', rawUrl: `https://www.youtube.com/watch?v=${s}`, label: `YouTube (${s.slice(0, 6)}...)` };
   }
@@ -85,17 +85,17 @@ function parseAnyYouTubeUrl(raw) {
 
 function getEmbedSrc(info) {
   if (!info) return '';
-  if (info.type === 'playlist') {
-    return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(info.id)}`;
-  }
-  if (info.type === 'gdrive') {
-    return `https://drive.google.com/file/d/${encodeURIComponent(info.id)}/preview`;
-  }
+  if (info.type === 'playlist') return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(info.id)}`;
+  if (info.type === 'gdrive') return `https://drive.google.com/file/d/${encodeURIComponent(info.id)}/preview`;
   if (info.type === 'youtube') {
     const listParam = info.listId ? `?list=${encodeURIComponent(info.listId)}` : '';
     return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(info.id)}${listParam}`;
   }
   return '';
+}
+
+function escapeHtml(str) {
+  return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 export function initStudyDock({ navigate, showToast }) {
@@ -109,8 +109,8 @@ export function initStudyDock({ navigate, showToast }) {
     fab.className = 'fixed bottom-20 lg:bottom-5 right-3 z-40 flex items-center gap-1.5 transition-all';
     fab.innerHTML = `
       <div id="fab-actions-group" class="flex items-center gap-1.5">
-        <button id="fab-study-dock" class="hn-btn-primary px-3 py-2 text-xs shadow-md flex items-center gap-1.5 cursor-pointer" title="Mở Video YouTube + Vở ghi bài">
-          <span>📺</span><span class="hidden sm:inline">Video & Vở</span>
+        <button id="fab-study-dock" class="hn-btn-primary px-3 py-2 text-xs shadow-md flex items-center gap-1.5 cursor-pointer" title="Mở Vở ghi bài (tất cả trang vở đã lưu) & Video song song">
+          <span>📓</span><span>Vở ghi</span>
         </button>
         <button id="fab-kr-kb" class="hn-btn-soft px-3 py-2 text-xs shadow-md flex items-center gap-1.5 cursor-pointer" title="Mở bàn phím tiếng Hàn Online">
           <span>⌨️</span><span class="hidden sm:inline">Phím Hàn</span>
@@ -119,7 +119,7 @@ export function initStudyDock({ navigate, showToast }) {
       <button id="fab-collapse-toggle" class="bg-white/95 border border-[#e1ebea] text-[#607377] hover:text-[#15535e] w-8 h-8 rounded-full shadow-md flex items-center justify-center text-xs font-bold cursor-pointer" title="Thu gọn thanh nổi để không che bài giảng">⌄</button>
     `;
     document.body.appendChild(fab);
-    document.getElementById('fab-study-dock').addEventListener('click', () => toggleStudyDock());
+    document.getElementById('fab-study-dock').addEventListener('click', () => toggleStudyDock(null, 'notebook'));
     document.getElementById('fab-kr-kb').addEventListener('click', () => toggleKoreanKeyboard());
     document.getElementById('fab-collapse-toggle').addEventListener('click', () => {
       fabCollapsed = !fabCollapsed;
@@ -128,7 +128,7 @@ export function initStudyDock({ navigate, showToast }) {
       if (grp) grp.classList.toggle('hidden', fabCollapsed);
       if (btn) {
         btn.textContent = fabCollapsed ? '⌃' : '⌄';
-        btn.title = fabCollapsed ? 'Mở lại nút Video & Phím Hàn' : 'Thu gọn thanh nổi để không che bài giảng';
+        btn.title = fabCollapsed ? 'Mở lại nút Vở ghi & Phím Hàn' : 'Thu gọn thanh nổi để không che bài giảng';
       }
     });
   }
@@ -136,18 +136,23 @@ export function initStudyDock({ navigate, showToast }) {
   if (!document.getElementById('study-companion-panel')) {
     const panel = document.createElement('aside');
     panel.id = 'study-companion-panel';
-    panel.className = 'hidden fixed top-14 right-0 bottom-0 w-full sm:w-[420px] bg-white/98 backdrop-blur border-l-2 border-[#fcb7c7] shadow-2xl flex flex-col transition-all duration-200';
-    panel.style.zIndex = '38';
+    panel.className = 'hidden fixed bg-white/98 backdrop-blur border-l border-t border-[#e1ebea] shadow-2xl flex flex-col transition-all duration-200';
+    panel.style.zIndex = '45';
     document.body.appendChild(panel);
   }
 }
 
-export function toggleStudyDock(forceState = null) {
+export function toggleStudyDock(forceState = null, tab = null) {
+  if (tab) dockTab = tab;
   dockOpen = forceState !== null ? forceState : !dockOpen;
   const panel = document.getElementById('study-companion-panel');
   const fab = document.getElementById('global-study-fab');
   if (!panel) return;
   if (dockOpen) {
+    // On small phone screens, default to comfortable half-screen bottom sheet when opened so video/lesson stays visible on top!
+    if (window.innerWidth < 640 && forceState === true) {
+      halfSheetMode = true;
+    }
     panel.classList.remove('hidden');
     fab?.classList.add('hidden');
     document.body.classList.add('study-dock-open');
@@ -160,76 +165,137 @@ export function toggleStudyDock(forceState = null) {
   }
 }
 
+function applyPanelPosition(panel) {
+  panel.classList.remove(
+    'top-14', 'top-0', 'inset-x-0', 'right-0', 'bottom-0',
+    'h-[54vh]', 'h-full', 'rounded-t-2xl', 'border-t-2',
+    'w-full', 'sm:w-[440px]', 'sm:w-[760px]', 'max-w-full'
+  );
+  if (halfSheetMode) {
+    panel.classList.add('inset-x-0', 'bottom-0', 'h-[54vh]', 'rounded-t-2xl', 'border-t-2', 'border-[#b84a6b]');
+    document.body.classList.remove('study-dock-wide');
+  } else if (dockTab === 'video' && layoutMode === 'split') {
+    panel.classList.add('top-0', 'right-0', 'bottom-0', 'w-full', 'sm:w-[760px]', 'max-w-full');
+    document.body.classList.add('study-dock-wide');
+  } else {
+    panel.classList.add('top-0', 'right-0', 'bottom-0', 'w-full', 'sm:w-[440px]');
+    document.body.classList.remove('study-dock-wide');
+  }
+}
+
 function renderStudyDock() {
   const panel = document.getElementById('study-companion-panel');
   if (!panel) return;
+  applyPanelPosition(panel);
 
-  // Adjust panel width for Stack (Video trên · Vở dưới) vs Split (Video trái · Vở phải)
-  if (layoutMode === 'split') {
-    panel.classList.remove('sm:w-[420px]');
-    panel.classList.add('sm:w-[760px]', 'max-w-full');
-    document.body.classList.add('study-dock-wide');
-  } else {
-    panel.classList.remove('sm:w-[760px]');
-    panel.classList.add('sm:w-[420px]');
-    document.body.classList.remove('study-dock-wide');
+  const allNotes = store.state.notes || [];
+  if (!activeNoteId || !allNotes.some((n) => n.id === activeNoteId)) {
+    activeNoteId = allNotes[0]?.id || null;
   }
+  const currentNote = allNotes.find((n) => n.id === activeNoteId);
+  const q = noteSearch.trim().toLowerCase();
+  const filteredNotes = q
+    ? allNotes.filter((n) => (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q) || (n.tag || '').toLowerCase().includes(q))
+    : allNotes;
 
-  const notes = store.state.notes || [];
-  if (!activeNoteId || !notes.some((n) => n.id === activeNoteId)) {
-    activeNoteId = notes[0]?.id || null;
-  }
-  const currentNote = notes.find((n) => n.id === activeNoteId);
+  const savedPagesBlock = `
+    <div class="rounded-xl border border-[#e1ebea] bg-[#fbfaf8] overflow-hidden shrink-0">
+      <div class="px-3 py-2 flex items-center justify-between gap-2 bg-[#f6f4f0] border-b border-[#e1ebea]">
+        <button id="sd-toggle-list" class="text-xs font-extrabold text-[#15535e] flex items-center gap-1.5 cursor-pointer">
+          <span>${showSavedList ? '▾' : '▸'}</span>
+          <span>📚 Các trang vở đã lưu (${allNotes.length})</span>
+        </button>
+        <input id="sd-note-search" type="text" value="${escapeHtml(noteSearch)}" placeholder="Tìm trang vở..." class="w-32 sm:w-40 px-2 py-0.5 text-[11px] border border-[#e1ebea] rounded-lg bg-white focus:outline-none focus:border-[#15535e]" />
+      </div>
+      ${showSavedList ? `
+        <div class="max-h-40 overflow-y-auto divide-y divide-[#e1ebea]">
+          ${filteredNotes.length ? filteredNotes.map((n) => {
+            const isAct = n.id === activeNoteId;
+            const preview = (n.content || '').replace(/\s+/g, ' ').trim().slice(0, 65);
+            return `
+              <div data-sd-open-note="${n.id}" class="px-3 py-2 flex items-start justify-between gap-2 cursor-pointer transition ${
+                isAct ? 'bg-[#f9edf1]' : 'bg-white hover:bg-[#fbfaf8]'
+              }">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold ${isAct ? 'text-[#15535e]' : 'text-[#172b30]'} truncate">${isAct ? '● ' : ''}${escapeHtml(n.title)}</span>
+                  </div>
+                  <div class="text-[10px] text-[#607377] truncate mt-0.5">${escapeHtml(n.tag || 'Vở ghi')} · ${n.createdAt || ''} ${preview ? `— ${escapeHtml(preview)}` : ''}</div>
+                </div>
+                ${allNotes.length > 1 ? `<button data-sd-del-note="${n.id}" class="text-[11px] text-[#a83d5d] hover:underline px-1.5 py-0.5 shrink-0 cursor-pointer" title="Xoá trang vở này">✕</button>` : ''}
+              </div>
+            `;
+          }).join('') : `<div class="p-3 text-xs text-center text-[#607377]">Không tìm thấy trang vở phù hợp.</div>`}
+        </div>
+      ` : ''}
+    </div>
+  `;
+
+  const notebookBlock = `
+    <div class="flex-1 flex flex-col min-h-0 space-y-2.5">
+      <!-- Create New Named Page -->
+      <div class="flex gap-1.5 shrink-0">
+        <input id="sd-new-page-name" type="text" placeholder="Tên trang vở mới (VD: Seoul K1 - Buổi 6)..." class="flex-1 px-2.5 py-1.5 text-xs border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]" />
+        <button id="sd-new-page" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer shrink-0">+ Tạo trang</button>
+      </div>
+
+      <!-- Saved Pages Gallery/List -->
+      ${savedPagesBlock}
+
+      <!-- Active Page Editor -->
+      ${currentNote ? `
+        <div class="flex items-center justify-between gap-2 shrink-0">
+          <input id="sd-note-title" type="text" value="${escapeHtml(currentNote.title)}" placeholder="Tiêu đề trang vở..." class="flex-1 px-2.5 py-1.5 text-xs font-bold border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]" />
+          <button id="sd-save-note" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer shrink-0">💾 Lưu</button>
+        </div>
+        <textarea id="sd-note-body" class="flex-1 min-h-[160px] w-full p-3 text-xs sm:text-sm kr border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e] resize-none" placeholder="Ghi chép bài giảng tại đây (tự động lưu & đồng bộ với Kho ghi chú)..." style="background-color:#fdfbf7; background-image: repeating-linear-gradient(transparent, transparent 27px, #efe6e1 28px); line-height: 28px;">${escapeHtml(currentNote.content)}</textarea>
+      ` : `
+        <div class="p-4 text-center text-xs text-[#607377] bg-[#fbfaf8] rounded-xl border border-[#e1ebea]">
+          Chưa có trang vở nào. Nhập tên ở trên rồi bấm <strong>+ Tạo trang</strong> để bắt đầu ghi bài!
+        </div>
+      `}
+    </div>
+  `;
 
   const videoBlock = `
     <div class="space-y-2 flex flex-col">
-      <!-- Universal YouTube URL Input (Any channel, video, shorts, live, playlist) -->
       <div class="flex gap-1.5">
-        <input id="sd-yt-url" type="text" placeholder="Dán link YouTube BẤT KỲ kênh nào (Video, Shorts, Playlist)..." class="flex-1 px-2.5 py-1.5 text-xs border border-[#f0d7df] rounded-xl bg-white focus:outline-none focus:border-[#ca6180]" />
+        <input id="sd-yt-url" type="text" placeholder="Dán link YouTube / Shorts / Playlist / Drive..." class="flex-1 px-2.5 py-1.5 text-xs border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]" />
         <button id="sd-yt-play" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer shrink-0">▶ Phát</button>
       </div>
 
       ${embedInfo ? (embedInfo.type === 'external' ? `
-        <div class="p-3 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs space-y-2">
-          <div class="font-bold text-[#ca6180]">🎬 ${embedInfo.label}</div>
-          <div class="text-[#6e5a63]">Facebook / TikTok chặn nhúng trực tiếp vào khung web. Bấm nút bên dưới để mở video ở cửa sổ nổi (Picture-in-Picture) rồi ghi chú ngay vào vở bên dưới nhé!</div>
+        <div class="p-3 rounded-xl bg-[#f9edf1] border border-[#e9bcc8] text-xs space-y-2">
+          <div class="font-bold text-[#15535e]">🎬 ${embedInfo.label}</div>
           <a href="${embedInfo.rawUrl}" target="_blank" rel="noopener" class="inline-block hn-btn-primary px-3 py-1.5 text-xs">↗️ Mở video ngay</a>
         </div>
       ` : `
-        <div class="space-y-1">
-          <div class="aspect-video rounded-xl overflow-hidden border border-[#f0d7df] bg-black shadow-sm shrink-0">
-            <iframe class="w-full h-full" src="${getEmbedSrc(embedInfo)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-          </div>
-          <div class="flex items-center justify-between text-[10px] text-[#6e5a63]">
-            <span>Nếu kênh tắt phát nhúng, bấm mở tab ngoài:</span>
-            <a href="${embedInfo.rawUrl}" target="_blank" rel="noopener" class="text-[#ca6180] font-bold hover:underline">↗️ Mở YouTube</a>
-          </div>
+        <div class="aspect-video rounded-xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm shrink-0">
+          <iframe class="w-full h-full" src="${getEmbedSrc(embedInfo)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
         </div>
       `) : `
-        <div class="p-3 rounded-xl bg-[#e9f6f8] border border-[#9ed3dc] text-[11px] text-[#276874] space-y-1">
-          <div class="font-bold">📺 Dán link YouTube (bất kỳ kênh nào), Shorts, Playlist hoặc Google Drive!</div>
-          <div>Hỗ trợ: <strong>Hàn Quốc Sarang</strong>, <strong>Học nữa TOPIK</strong>, <strong>Running Man</strong>, vlog, shorts, playlist. Dán link rồi nhấn <strong>Enter</strong> hoặc bấm <strong>▶ Phát</strong>.</div>
+        <div class="p-3 rounded-xl bg-[#eef5f7] border border-[#c5dde3] text-[11px] text-[#225864]">
+          📺 Dán link YouTube (bất kỳ kênh nào), Shorts, Playlist hoặc Google Drive rồi nhấn <strong>Enter</strong> để vừa xem vừa ghi vào vở bên dưới.
         </div>
       `}
 
       ${recentVideos.length ? `
         <div class="flex flex-wrap items-center gap-1 text-[10px]">
-          <span class="text-[#6e5a63] font-semibold">Gần đây:</span>
+          <span class="text-[#607377] font-semibold">Gần đây:</span>
           ${recentVideos.slice(0, 4).map((rv, i) => `
-            <button data-rv-idx="${i}" class="px-2 py-0.5 rounded-lg bg-[#fdebf0] text-[#ca6180] font-semibold cursor-pointer hover:bg-[#fbd9e3]">▶ ${rv.label}</button>
+            <button data-rv-idx="${i}" class="px-2 py-0.5 rounded-lg bg-[#f9edf1] text-[#15535e] font-semibold cursor-pointer">▶ ${rv.label}</button>
           `).join('')}
         </div>
       ` : ''}
 
-      <!-- Collapsible Curated Channel Suggestions (doesn't push notebook off screen!) -->
-      <details class="rounded-xl border border-[#f0d7df] bg-[#fdfbf7] text-xs">
-        <summary class="px-3 py-1.5 font-bold text-[#ca6180] cursor-pointer select-none">📚 Gợi ý bài giảng (Hàn Quốc Sarang · Học nữa TOPIK)</summary>
-        <div class="px-3 pb-2.5 pt-1 space-y-2 max-h-40 overflow-y-auto border-t border-[#f0d7df]">
+      <details class="rounded-xl border border-[#e1ebea] bg-[#fbfaf8] text-xs">
+        <summary class="px-3 py-1.5 font-bold text-[#15535e] cursor-pointer select-none">📚 Gợi ý kênh bài giảng (Hàn Quốc Sarang · Học nữa TOPIK)</summary>
+        <div class="px-3 pb-2.5 pt-1 space-y-2 max-h-36 overflow-y-auto border-t border-[#e1ebea]">
           ${YOUTUBE_CURATED.map((ch) => `
             <div class="space-y-1">
               <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${ch.badge}">${ch.channel}</span>
               ${ch.links.map((l) => `
-                <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(l.query)}" target="_blank" rel="noopener" class="block text-[11px] text-[#2b1d23] hover:text-[#ca6180] hover:underline truncate">▶ ${l.title}</a>
+                <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(l.query)}" target="_blank" rel="noopener" class="block text-[11px] text-[#172b30] hover:text-[#15535e] hover:underline truncate">▶ ${l.title}</a>
               `).join('')}
             </div>
           `).join('')}
@@ -238,78 +304,73 @@ function renderStudyDock() {
     </div>
   `;
 
-  const notebookBlock = `
-    <div class="flex-1 flex flex-col min-h-0 space-y-2">
-      <div class="flex items-center justify-between gap-2 shrink-0">
-        <span class="text-xs font-extrabold text-[#ca6180]">📓 Vở ghi bài (Vừa xem vừa ghi)</span>
-        <button id="sd-save-note" class="hn-btn-primary px-2.5 py-1 text-[11px] cursor-pointer">Lưu vở</button>
-      </div>
-
-      <!-- Create Named Notebook Page -->
-      <div class="flex gap-1.5 shrink-0">
-        <input id="sd-new-page-name" type="text" placeholder="Đặt tên trang vở mới (VD: Bài 1 - Ngữ pháp 은/는)..." class="flex-1 px-2.5 py-1 text-xs border border-[#f0d7df] rounded-lg bg-white focus:outline-none focus:border-[#ca6180]" />
-        <button id="sd-new-page" class="hn-btn-soft px-2.5 py-1 text-[11px] cursor-pointer shrink-0">+ Tạo vở</button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 shrink-0">
-        <select id="sd-note-select" class="w-full px-2 py-1 text-xs font-semibold border border-[#f0d7df] rounded-lg bg-white">
-          ${notes.map((n) => `<option value="${n.id}" ${n.id === activeNoteId ? 'selected' : ''}>📄 ${n.title}</option>`).join('')}
-        </select>
-        ${currentNote ? `<input id="sd-note-title" type="text" value="${currentNote.title}" placeholder="Đổi tên trang vở đang mở..." class="w-full px-2.5 py-1 text-xs font-bold border border-[#f0d7df] rounded-lg bg-white focus:outline-none focus:border-[#ca6180]" />` : ''}
-      </div>
-
-      ${currentNote ? `
-        <textarea id="sd-note-body" class="flex-1 min-h-[180px] w-full p-3 text-xs sm:text-sm kr border border-[#f0d7df] rounded-xl focus:outline-none focus:border-[#ca6180] resize-none" placeholder="Ghi chép bài giảng ngay dưới video như ghi vào vở giấy (bấm ⌨️ Phím Hàn để gõ tiếng Hàn)..." style="background-color:#fdfbf7; background-image: repeating-linear-gradient(transparent, transparent 27px, #f0d7df 28px); line-height: 28px;">${currentNote.content}</textarea>
-      ` : ''}
-    </div>
-  `;
-
   panel.innerHTML = `
     <!-- Header -->
-    <div class="px-3.5 py-2.5 border-b border-[#f0d7df] bg-[#f7ffe0]/85 flex items-center justify-between gap-2 shrink-0">
-      <div class="font-extrabold text-xs sm:text-sm text-[#2b1d23] truncate">📺 Video & 📓 Vở ghi bài</div>
+    <div class="px-3.5 py-2.5 border-b border-[#e1ebea] bg-[#fbfaf8] flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-1.5">
+        <button id="sd-tab-nb" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${dockTab === 'notebook' ? 'bg-[#15535e] text-white' : 'bg-white border border-[#e1ebea] text-[#607377]'}">📓 Vở ghi (${allNotes.length})</button>
+        <button id="sd-tab-vid" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${dockTab === 'video' ? 'bg-[#15535e] text-white' : 'bg-white border border-[#e1ebea] text-[#607377]'}">📺 Video + Vở</button>
+      </div>
       <div class="flex items-center gap-1 shrink-0">
-        <button id="sd-toggle-layout" class="hn-btn-outline px-2 py-1 text-[11px] font-bold cursor-pointer" title="Chuyển giữa Video trên·Vở dưới và Song song Trái·Phải">
-          ${layoutMode === 'split' ? '↕️ Trên·Dưới' : '↔️ Song song'}
+        <button id="sd-toggle-half" class="hn-btn-outline px-2 py-1 text-[11px] font-bold cursor-pointer" title="Chuyển giữa Nửa màn hình dưới (vừa xem bài giảng bên trên vừa ghi) và Toàn màn hình">
+          ${halfSheetMode ? '⬜ Mở rộng' : '⬓ Nửa dưới'}
         </button>
-        <button id="sd-kb-btn" class="hn-btn-soft px-2 py-1 text-[11px] cursor-pointer">⌨️ Phím Hàn</button>
+        ${dockTab === 'video' && !halfSheetMode ? `
+          <button id="sd-toggle-layout" class="hidden sm:inline-block hn-btn-outline px-2 py-1 text-[11px] font-bold cursor-pointer">${layoutMode === 'split' ? '↕️ Trên·Dưới' : '↔️ Trái·Phải'}</button>
+        ` : ''}
+        <button id="sd-kb-btn" class="hn-btn-soft px-2 py-1 text-[11px] cursor-pointer" title="Bàn phím Hàn">⌨️</button>
         <button id="sd-close" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer">✕</button>
       </div>
     </div>
 
-    <!-- Quick Nav Shortcuts -->
-    <div class="px-3 py-1.5 border-b border-[#f0d7df] bg-white flex items-center gap-1.5 overflow-x-auto shrink-0 text-[11px]">
-      <span class="text-[#6e5a63] font-semibold shrink-0">Mở song song:</span>
-      <button data-sd-nav="curriculum" class="px-2 py-0.5 rounded-lg bg-[#fdebf0] text-[#ca6180] font-bold cursor-pointer shrink-0">Giáo trình</button>
-      <button data-sd-nav="vocab" class="px-2 py-0.5 rounded-lg bg-[#e9f6f8] text-[#276874] font-bold cursor-pointer shrink-0">Từ vựng</button>
-      <button data-sd-nav="grammar" class="px-2 py-0.5 rounded-lg bg-[#f7ffe0] text-[#4c6b22] font-bold cursor-pointer shrink-0">Ngữ pháp</button>
-      <button data-sd-nav="practice" class="px-2 py-0.5 rounded-lg bg-[#fdebf0] text-[#ca6180] font-bold cursor-pointer shrink-0">Bài tập</button>
-    </div>
-
-    <!-- Main Body: Video & Notebook ALWAYS visible together! -->
-    <div class="flex-1 min-h-0 overflow-y-auto p-3 ${layoutMode === 'split' ? 'grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch' : 'flex flex-col gap-3'}">
-      ${videoBlock}
+    <!-- Main Body -->
+    <div class="flex-1 min-h-0 overflow-y-auto p-3 ${dockTab === 'video' && layoutMode === 'split' && !halfSheetMode ? 'grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch' : 'flex flex-col gap-3'}">
+      ${dockTab === 'video' ? videoBlock : ''}
       ${notebookBlock}
     </div>
   `;
 
+  // Bindings
   panel.querySelector('#sd-close')?.addEventListener('click', () => toggleStudyDock(false));
   panel.querySelector('#sd-kb-btn')?.addEventListener('click', () => toggleKoreanKeyboard(true));
-  panel.querySelector('#sd-toggle-layout')?.addEventListener('click', () => {
-    layoutMode = layoutMode === 'split' ? 'stack' : 'split';
+  panel.querySelector('#sd-tab-nb')?.addEventListener('click', () => { dockTab = 'notebook'; renderStudyDock(); });
+  panel.querySelector('#sd-tab-vid')?.addEventListener('click', () => { dockTab = 'video'; renderStudyDock(); });
+  panel.querySelector('#sd-toggle-half')?.addEventListener('click', () => { halfSheetMode = !halfSheetMode; renderStudyDock(); });
+  panel.querySelector('#sd-toggle-layout')?.addEventListener('click', () => { layoutMode = layoutMode === 'split' ? 'stack' : 'split'; renderStudyDock(); });
+  panel.querySelector('#sd-toggle-list')?.addEventListener('click', () => { showSavedList = !showSavedList; renderStudyDock(); });
+  panel.querySelector('#sd-note-search')?.addEventListener('input', (e) => {
+    noteSearch = e.target.value;
+    showSavedList = true;
     renderStudyDock();
+    const inp = panel.querySelector('#sd-note-search');
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   });
-  panel.querySelectorAll('[data-sd-nav]').forEach((b) =>
-    b.addEventListener('click', () => navigateRef?.(b.dataset.sdNav))
+
+  panel.querySelectorAll('[data-sd-open-note]').forEach((row) =>
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('[data-sd-del-note]')) return;
+      saveCurrentNote(true);
+      activeNoteId = row.dataset.sdOpenNote;
+      renderStudyDock();
+    })
   );
+  panel.querySelectorAll('[data-sd-del-note]').forEach((btn) =>
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.sdDelNote;
+      store.deleteNote(id);
+      if (activeNoteId === id) activeNoteId = store.state.notes[0]?.id || null;
+      toastRef?.('Đã xoá trang vở.');
+      renderStudyDock();
+    })
+  );
+
   const playFromInput = () => {
-    const raw = panel.querySelector('#sd-yt-url').value.trim();
+    const raw = panel.querySelector('#sd-yt-url')?.value.trim();
     const parsed = parseAnyYouTubeUrl(raw);
     if (!parsed) return toastRef?.('Không nhận diện được link video! Hãy dán link YouTube, Shorts, Playlist hoặc Google Drive.', 'error');
     embedInfo = parsed;
-    if (!recentVideos.some((r) => r.id === parsed.id)) {
-      recentVideos.unshift(parsed);
-    }
+    if (!recentVideos.some((r) => r.id === parsed.id)) recentVideos.unshift(parsed);
     toastRef?.('Đã tải video thành công!', 'success');
     renderStudyDock();
   };
@@ -318,15 +379,9 @@ function renderStudyDock() {
     if (e.key === 'Enter') { e.preventDefault(); playFromInput(); }
   });
   panel.querySelectorAll('[data-rv-idx]').forEach((b) =>
-    b.addEventListener('click', () => {
-      embedInfo = recentVideos[Number(b.dataset.rvIdx)];
-      renderStudyDock();
-    })
+    b.addEventListener('click', () => { embedInfo = recentVideos[Number(b.dataset.rvIdx)]; renderStudyDock(); })
   );
-  panel.querySelector('#sd-note-select')?.addEventListener('change', (e) => {
-    activeNoteId = e.target.value;
-    renderStudyDock();
-  });
+
   const createNamedPage = () => {
     const nameInp = panel.querySelector('#sd-new-page-name');
     const customTitle = nameInp?.value.trim() || `Vở ghi bài (${new Date().toISOString().slice(0, 10)})`;
@@ -344,17 +399,6 @@ function renderStudyDock() {
     if (e.key === 'Enter') { e.preventDefault(); createNamedPage(); }
   });
 
-  // Live rename title & auto-save on blur
-  panel.querySelector('#sd-note-title')?.addEventListener('input', (e) => {
-    const n = store.state.notes.find((x) => x.id === activeNoteId);
-    if (!n) return;
-    n.title = e.target.value || 'Trang vở chưa đặt tên';
-    const opt = panel.querySelector(`#sd-note-select option[value="${activeNoteId}"]`);
-    if (opt) opt.textContent = `📄 ${n.title}`;
-    store.save();
-  });
-
-  // Auto-save on blur & explicit Save button
   const saveCurrentNote = (silent = false) => {
     const n = store.state.notes.find((x) => x.id === activeNoteId);
     if (!n) return;
@@ -365,6 +409,13 @@ function renderStudyDock() {
     store.save();
     if (!silent) toastRef?.('Đã lưu trang vở!', 'success');
   };
+
+  panel.querySelector('#sd-note-title')?.addEventListener('input', (e) => {
+    const n = store.state.notes.find((x) => x.id === activeNoteId);
+    if (!n) return;
+    n.title = e.target.value || 'Trang vở chưa đặt tên';
+    store.save();
+  });
   panel.querySelector('#sd-save-note')?.addEventListener('click', () => {
     saveCurrentNote(false);
     renderStudyDock();

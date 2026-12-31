@@ -773,6 +773,7 @@ function initGlobalEvents() {
 
   document.getElementById('btn-open-srs-side').addEventListener('click', openSRSModal);
   document.getElementById('btn-open-srs-top').addEventListener('click', openSRSModal);
+  document.getElementById('btn-open-notebook-top')?.addEventListener('click', () => toggleStudyDock(null, 'notebook'));
   document.getElementById('btn-open-tutor').addEventListener('click', () => openTutorWithPrompt());
   document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
   document.getElementById('btn-toggle-kb')?.addEventListener('click', () => toggleKoreanKeyboard());
@@ -807,7 +808,7 @@ function initGlobalEvents() {
       swReloaded = true;
       window.location.reload();
     });
-    navigator.serviceWorker.register('./sw.js?v=21', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=22', { updateViaCache: 'none' })
       .then((reg) => {
         reg.update().catch(() => {});
         // Periodically check for updates when user returns to installed PWA app
