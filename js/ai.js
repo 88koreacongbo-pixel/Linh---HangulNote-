@@ -788,9 +788,71 @@ export function speakKorean(text, rate = null) {
   window.speechSynthesis.speak(utter);
 }
 
-// Resilient Korean Speech Recognition + Simultaneous Audio Recording for Playback ("Nghe lại")
-export function startKoreanRecognition({ onInterim, onResult, onAudioReady, onError, onEnd, continuous = true }) {
+// Dedicated standalone audio recorder (for "Nghe lại giọng bạn" without conflicting with Android SpeechRecognition)
+export function startAudioRecorderOnly({ onAudioReady, onError, onEnd }) {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    onError?.('Thiết bị/trình duyệt này không hỗ trợ ghi âm trực tiếp.');
+    onEnd?.(null);
+    return null;
+  }
+  let mediaRecorder = null;
+  let mediaStream = null;
+  let chunks = [];
+  let stopped = false;
+
+  navigator.mediaDevices.getUserMedia({ audio: true })
+    .then((stream) => {
+      if (stopped) {
+        stream.getTracks().forEach((t) => t.stop());
+        onEnd?.(null);
+        return;
+      }
+      mediaStream = stream;
+      const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const mime = preferred.find((t) => MediaRecorder.isTypeSupported?.(t));
+      mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      chunks = [];
+      mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        let url = null;
+        try {
+          if (chunks.length) {
+            const blob = new Blob(chunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+            url = URL.createObjectURL(blob);
+            onAudioReady?.(url);
+          }
+        } catch {}
+        mediaStream?.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+        onEnd?.(url);
+      };
+      mediaRecorder.start(250);
+    })
+    .catch(() => {
+      onError?.('Chưa cấp quyền Micro! Bấm ổ khoá cạnh URL → Cho phép Microphone rồi thử lại.');
+      onEnd?.(null);
+    });
+
+  return {
+    stop: () => {
+      stopped = true;
+      try {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+        else {
+          mediaStream?.getTracks().forEach((t) => t.stop());
+          onEnd?.(null);
+        }
+      } catch {
+        onEnd?.(null);
+      }
+    }
+  };
+}
+
+// Resilient Korean Speech Recognition (Android-safe: never locks mic with getUserMedia while recognizing)
+export function startKoreanRecognition({ onInterim, onResult, onAudioReady, onError, onEnd, continuous = false }) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
   let recognition = null;
   let mediaRecorder = null;
@@ -844,9 +906,10 @@ export function startKoreanRecognition({ onInterim, onResult, onAudioReady, onEr
     onEnd?.(url);
   };
 
-  // Start optional MediaRecorder in parallel so user can replay their own voice
+  // On Desktop only, capture audio in parallel for instant playback.
+  // On Android/Mobile, NEVER open getUserMedia alongside SpeechRecognition because Android locks the mic and silences SpeechRecognition!
   const startAudioCapture = async () => {
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return;
+    if (isMobile || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return;
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (stopped) {
@@ -854,7 +917,7 @@ export function startKoreanRecognition({ onInterim, onResult, onAudioReady, onEr
         mediaStream = null;
         return;
       }
-      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
       const supportedType = preferredTypes.find((t) => MediaRecorder.isTypeSupported?.(t));
       mediaRecorder = supportedType ? new MediaRecorder(mediaStream, { mimeType: supportedType }) : new MediaRecorder(mediaStream);
       audioChunks = [];
@@ -862,38 +925,23 @@ export function startKoreanRecognition({ onInterim, onResult, onAudioReady, onEr
         if (e.data && e.data.size > 0) audioChunks.push(e.data);
       };
       mediaRecorder.start(250);
-    } catch (err) {
-      // If user explicitly denied mic permission, notify and stop
-      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
-        onError?.('Bạn chưa cấp quyền Micro! Bấm biểu tượng ổ khoá cạnh thanh địa chỉ → Cho phép Microphone rồi thử lại.');
-        stopped = true;
-        finishAll();
-      }
-      // Otherwise continue with SpeechRecognition alone
+    } catch {
+      // Ignore optional recorder failure so SpeechRecognition always succeeds
     }
   };
 
   if (!SpeechRecognition) {
-    // Fallback for Safari iOS / unsupported browsers: still record audio for playback and notify cleanly
-    startAudioCapture().then(() => {
-      if (!stopped) {
-        onError?.('Trình duyệt này chưa hỗ trợ nhận diện giọng nói tự động (như Safari). Đang ghi âm để bạn nghe lại — hãy bấm Dừng khi xong hoặc dùng Chrome/Edge để chấm điểm tự động!');
-      }
-    });
-    return {
-      stop: () => {
-        stopped = true;
-        finishAll();
-      }
-    };
+    onError?.('Trình duyệt này (như Safari iPhone) không hỗ trợ chấm giọng tự động. Hãy dùng Chrome/Edge hoặc dùng nút 🎙️ Thu nghe lại / ô nhập giọng nói bàn phím!');
+    onEnd?.(null);
+    return null;
   }
 
   const startRec = () => {
-    if (stopped) return;
+    if (stopped || finalized) return;
     try {
       recognition = new SpeechRecognition();
       recognition.lang = 'ko-KR';
-      recognition.continuous = continuous;
+      recognition.continuous = isMobile ? false : continuous;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
@@ -903,11 +951,12 @@ export function startKoreanRecognition({ onInterim, onResult, onAudioReady, onEr
           const t = e.results[i][0]?.transcript || '';
           if (e.results[i].isFinal) {
             finalTranscript += (finalTranscript ? ' ' : '') + t.trim();
+            lastInterim = '';
           } else {
             interim += t;
           }
         }
-        lastInterim = interim.trim();
+        if (interim) lastInterim = interim.trim();
         const preview = `${finalTranscript} ${lastInterim}`.replace(/\s+/g, ' ').trim();
         if (preview) onInterim?.(preview);
       };
@@ -924,13 +973,20 @@ export function startKoreanRecognition({ onInterim, onResult, onAudioReady, onEr
         if (e.error !== 'aborted') {
           onError?.(errMap[e.error] || `Lỗi micro (${e.error}). Hãy thử lại bằng Chrome/Edge.`);
         }
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+        if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(e.error)) {
           stopped = true;
         }
       };
 
       recognition.onend = () => {
-        // In continuous mode, Chrome may auto-end after a pause; if user didn't stop and no transcript yet, finish cleanly
+        if (!stopped && continuous && isMobile && !finalized) {
+          if (lastInterim) {
+            finalTranscript += (finalTranscript ? ' ' : '') + lastInterim;
+            lastInterim = '';
+          }
+          setTimeout(() => startRec(), 120);
+          return;
+        }
         finishAll();
       };
 

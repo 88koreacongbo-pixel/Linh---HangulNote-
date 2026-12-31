@@ -24,32 +24,54 @@ const GRAMMAR_PATTERNS = [
   { regex: /(하고\s|와\s|과\s)/, name: 'N + 하고 / 와·과', meaning: 'Và / Cùng với' }
 ];
 
-// Order-aware syllable alignment + word-level pronunciation error diagnostics + audio playback support
+// True LCS syllable alignment + word-level pronunciation error diagnostics + audio playback support
 export function evaluateReadingSpeech(targetText, spokenText, audioUrl = null) {
   const ph = analyzePhonetics(targetText);
   const targetChars = Array.from(targetText).filter(isHangulSyllable);
   const spokenChars = Array.from(spokenText || '').filter(isHangulSyllable);
   const phoneticChars = Array.from(ph.phonetic || '').filter(isHangulSyllable);
 
-  // Sequential window alignment (prevents false positives from distant repeated syllables)
-  let hits = 0;
-  let sCursor = 0;
-  const syllables = targetChars.map((ch, idx) => {
-    const phCh = phoneticChars[idx] || ch;
-    let matchedAt = -1;
-    const maxLook = Math.min(spokenChars.length, sCursor + 5);
-    for (let j = sCursor; j < maxLook; j++) {
-      if (spokenChars[j] === ch || spokenChars[j] === phCh) {
-        matchedAt = j;
-        break;
+  // LCS alignment (matches orthographic OR phonetic syllables without desyncing when 1 word is skipped)
+  const n = targetChars.length;
+  const m = spokenChars.length;
+  const matchedIndices = new Set();
+
+  if (n > 0 && m > 0) {
+    const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      const tCh = targetChars[i];
+      const pCh = phoneticChars[i] || tCh;
+      for (let j = m - 1; j >= 0; j--) {
+        if (spokenChars[j] === tCh || spokenChars[j] === pCh) {
+          dp[i][j] = dp[i + 1][j + 1] + 1;
+        } else {
+          dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+        }
       }
     }
-    if (matchedAt >= 0) {
-      hits += 1;
-      sCursor = matchedAt + 1;
-      return { char: ch, phoneticChar: phCh, match: true };
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+      const tCh = targetChars[i];
+      const pCh = phoneticChars[i] || tCh;
+      if (spokenChars[j] === tCh || spokenChars[j] === pCh) {
+        matchedIndices.add(i);
+        i++;
+        j++;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        i++;
+      } else {
+        j++;
+      }
     }
-    return { char: ch, phoneticChar: phCh, match: false };
+  }
+
+  let hits = 0;
+  const syllables = targetChars.map((ch, idx) => {
+    const phCh = phoneticChars[idx] || ch;
+    const match = matchedIndices.has(idx);
+    if (match) hits += 1;
+    return { char: ch, phoneticChar: phCh, match };
   });
 
   // Word-level pronunciation mistake breakdown

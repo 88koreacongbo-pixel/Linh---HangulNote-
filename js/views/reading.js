@@ -2,7 +2,7 @@
 
 import { READING_PASSAGES } from '../data_extra.js';
 import { analyzePhonetics } from '../phonetics.js';
-import { speakKorean, startKoreanRecognition, generateTopikReadingLessonAI } from '../ai.js';
+import { speakKorean, startKoreanRecognition, startAudioRecorderOnly, generateTopikReadingLessonAI } from '../ai.js';
 import { evaluateReadingSpeech, renderSpeechEvalCardHTML, renderGrammarAndVocabAnalysisHTML } from '../reading_analyzer.js';
 import { store } from '../store.js';
 
@@ -17,6 +17,9 @@ let showPh = true;
 let readRate = 0.88;
 let recordingKey = null; // null | `${passageId}-${idx}` | `${passageId}-full`
 let activeMicHandle = null;
+let replayRecKey = null;
+let replayRecHandle = null;
+let replayAudioMap = {}; // { [key]: blobUrl }
 let lineResults = {}; // { [key]: evalResult }
 let quizAnswers = {};
 let aiGenLoading = false;
@@ -145,11 +148,13 @@ export function renderReading(container, ctx) {
               ${passage.lines.map((l, idx) => {
                 const key = `${passage.id}-${idx}`;
                 const isRec = recordingKey === key;
+                const isReplayRec = replayRecKey === key;
                 const res = lineResults[key];
+                const replayUrl = replayAudioMap[key];
                 const viVisible = showAllVi || Boolean(lineViOpen[key]);
                 const ph = analyzePhonetics(l.kr);
                 return `
-                  <div class="p-4 rounded-2xl bg-white border ${isRec ? 'border-[#ca6180] ring-2 ring-[#fcb7c7]/50' : 'border-[#e1ebea]'} space-y-2.5 transition">
+                  <div class="p-4 rounded-2xl bg-white border ${isRec || isReplayRec ? 'border-[#ca6180] ring-2 ring-[#fcb7c7]/50' : 'border-[#e1ebea]'} space-y-2.5 transition">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <div class="flex items-center gap-2">
                         <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#fdebf0] text-[#ca6180] text-xs font-extrabold">${idx + 1}</span>
@@ -157,10 +162,13 @@ export function renderReading(container, ctx) {
                         ${res ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${res.score >= 80 ? 'badge-sage' : 'badge-rose'}">${res.score}/100</span>` : ''}
                       </div>
                       <div class="flex flex-wrap items-center gap-1.5">
-                        <button data-line-play="${idx}" class="hn-btn-outline px-2.5 py-1 text-xs cursor-pointer" title="Nghe mẫu câu ${idx + 1}">🔊 Nghe mẫu</button>
-                        <button data-line-vi="${key}" class="px-2.5 py-1 rounded-xl text-xs font-semibold cursor-pointer ${viVisible ? 'badge-indigo' : 'hn-btn-outline'}">🇻🇳 ${viVisible ? 'Ẩn dịch' : 'Dịch câu'}</button>
+                        <button data-line-play="${idx}" class="hn-btn-outline px-2.5 py-1 text-xs cursor-pointer" title="Nghe mẫu câu ${idx + 1}">🔊 Mẫu</button>
+                        <button data-line-vi="${key}" class="px-2.5 py-1 rounded-xl text-xs font-semibold cursor-pointer ${viVisible ? 'badge-indigo' : 'hn-btn-outline'}">🇻🇳 ${viVisible ? 'Ẩn dịch' : 'Dịch'}</button>
+                        <button data-line-replay="${key}" class="px-2.5 py-1 rounded-xl text-xs font-semibold cursor-pointer ${isReplayRec ? 'bg-[#a83d5d] text-white recording-pulse' : 'hn-btn-outline'}" title="Thu âm giọng bạn để nghe lại trên điện thoại">
+                          ${isReplayRec ? '⏹ Dừng thu' : '🎙️ Thu nghe lại'}
+                        </button>
                         <button data-line-mic="${idx}" class="px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${isRec ? 'bg-[#a83d5d] text-white recording-pulse' : 'hn-btn-primary'}">
-                          ${isRec ? '⏹ Dừng & Chấm' : '🎤 Chấm đọc câu này'}
+                          ${isRec ? '⏹ Dừng & Chấm' : '🎤 Chấm đọc'}
                         </button>
                       </div>
                     </div>
@@ -174,7 +182,20 @@ export function renderReading(container, ctx) {
 
                     ${isRec ? `
                       <div class="p-2.5 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#a83d5d] font-semibold">
-                        🎙️ Đang nghe Câu ${idx + 1}... <span id="rd-live-interim-${key}" class="kr text-[#2b1d23] font-bold">(Hãy đọc rõ rồi bấm ⏹ Dừng & Chấm)</span>
+                        🎙️ Đang chấm đọc Câu ${idx + 1}... <span id="rd-live-interim-${key}" class="kr text-[#2b1d23] font-bold">(Hãy đọc to, rõ câu tiếng Hàn)</span>
+                      </div>
+                    ` : ''}
+
+                    ${isReplayRec ? `
+                      <div class="p-2.5 rounded-xl bg-[#eef5f7] border border-[#c5dde3] text-xs text-[#225864] font-semibold">
+                        🎙️ Đang thu âm giọng bạn cho Câu ${idx + 1}... Bấm <strong>⏹ Dừng thu</strong> để nghe lại!
+                      </div>
+                    ` : ''}
+
+                    ${replayUrl && !res?.audioUrl ? `
+                      <div class="p-2 rounded-xl bg-[#f9fbfb] border border-[#e1ebea] flex flex-wrap items-center gap-2 text-xs">
+                        <span class="font-bold text-[#15535e] shrink-0">🎧 Nghe lại giọng bạn:</span>
+                        <audio controls src="${replayUrl}" class="h-8 flex-1 min-w-[180px]"></audio>
                       </div>
                     ` : ''}
 
@@ -190,10 +211,13 @@ export function renderReading(container, ctx) {
                 <div>
                   <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full badge-teal">Tổng kết phát âm cả bài</span>
                   <h3 class="text-sm sm:text-base font-extrabold text-[#172b30] mt-1">🎤 Đọc & Chấm điểm CẢ ĐOẠN (${passage.lines.length} câu)</h3>
-                  <p class="text-xs text-[#607377]">Đọc liền mạch toàn bộ đoạn văn trên → máy sẽ chỉ lỗi sai phát âm từng từ, vẽ biểu đồ âm điệu và cho phép nghe lại giọng đọc của bạn.</p>
+                  <p class="text-xs text-[#607377]">Đọc liền mạch toàn bộ đoạn văn trên → máy sẽ chỉ lỗi sai phát âm từng từ và vẽ biểu đồ âm điệu.</p>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
-                  <button id="rd-full-listen" class="hn-btn-outline px-3 py-2 text-xs cursor-pointer">🔊 Nghe mẫu cả đoạn</button>
+                  <button id="rd-full-listen" class="hn-btn-outline px-3 py-2 text-xs cursor-pointer">🔊 Nghe mẫu</button>
+                  <button data-line-replay="${fullKey}" class="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer ${replayRecKey === fullKey ? 'bg-[#a83d5d] text-white recording-pulse' : 'hn-btn-outline'}">
+                    ${replayRecKey === fullKey ? '⏹ Dừng thu' : '🎙️ Thu nghe lại'}
+                  </button>
                   <button id="rd-full-mic" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${isFullRec ? 'bg-[#a83d5d] text-white recording-pulse' : 'hn-btn-primary'}">
                     ${isFullRec ? '⏹ Dừng & Chấm cả đoạn' : '🎤 Đọc cả đoạn & Chấm điểm'}
                   </button>
@@ -202,13 +226,20 @@ export function renderReading(container, ctx) {
 
               ${isFullRec ? `
                 <div class="p-3 rounded-xl bg-white border border-[#fcb7c7] text-xs text-[#ca6180] font-semibold">
-                  🎙️ Đang thu âm cả đoạn... <span id="rd-live-interim-${fullKey}" class="kr text-[#2b1d23] font-bold">(Đọc hết đoạn văn rồi bấm ⏹ Dừng & Chấm)</span>
+                  🎙️ Đang nghe cả đoạn... <span id="rd-live-interim-${fullKey}" class="kr text-[#2b1d23] font-bold">(Đọc hết đoạn văn rồi bấm ⏹ Dừng & Chấm)</span>
+                </div>
+              ` : ''}
+
+              ${replayAudioMap[fullKey] && !fullRes?.audioUrl ? `
+                <div class="p-2.5 rounded-xl bg-white border border-[#e1ebea] flex flex-wrap items-center gap-2 text-xs">
+                  <span class="font-bold text-[#15535e] shrink-0">🎧 Nghe lại giọng đọc cả đoạn:</span>
+                  <audio controls src="${replayAudioMap[fullKey]}" class="h-8 flex-1 min-w-[200px]"></audio>
                 </div>
               ` : ''}
 
               <!-- Fallback dictation box for iPhone Safari / manual testing -->
               <div class="flex gap-1.5">
-                <input id="rd-dictate-fallback" type="text" placeholder="Dự phòng (iPhone Safari): dùng mic bàn phím nhập câu/đoạn vừa đọc rồi bấm Chấm..." class="flex-1 px-3 py-2 text-xs kr border border-[#e1ebea] rounded-xl bg-white" />
+                <input id="rd-dictate-fallback" type="text" placeholder="Dự phòng (iPhone Safari): dùng mic bàn phím nhập đoạn vừa đọc rồi bấm Chấm..." class="flex-1 px-3 py-2 text-xs kr border border-[#e1ebea] rounded-xl bg-white" />
                 <button id="rd-dictate-grade" class="hn-btn-soft px-3.5 py-2 text-xs cursor-pointer shrink-0">Chấm đoạn này</button>
               </div>
 
@@ -267,36 +298,36 @@ export function renderReading(container, ctx) {
     </div>
   `;
 
-  // Helper to start/stop mic for any sentence or full passage without DOM flicker
-  const toggleSpeechCapture = (key, targetText, labelForLog) => {
+  // Helper to start/stop mic for any sentence (continuous=false) or full passage (continuous=true)
+  const toggleSpeechCapture = (key, targetText, labelForLog, isPassage = false) => {
     if (recordingKey === key) {
       activeMicHandle?.stop();
       recordingKey = null;
       return;
     }
-    if (activeMicHandle) {
-      activeMicHandle.stop();
-      activeMicHandle = null;
-    }
+    if (activeMicHandle) { activeMicHandle.stop(); activeMicHandle = null; }
+    if (replayRecHandle) { replayRecHandle.stop(); replayRecHandle = null; replayRecKey = null; }
     recordingKey = key;
     renderReading(container, ctx);
 
-    let capturedAudioUrl = null;
+    let capturedAudioUrl = replayAudioMap[key] || null;
     activeMicHandle = startKoreanRecognition({
-      continuous: true,
+      continuous: isPassage,
       onInterim: (txt) => {
         const liveEl = document.getElementById(`rd-live-interim-${key}`);
         if (liveEl) liveEl.textContent = `"${txt}"`;
       },
       onAudioReady: (url) => {
         capturedAudioUrl = url;
+        replayAudioMap[key] = url;
         if (lineResults[key] && !lineResults[key].audioUrl) {
           lineResults[key].audioUrl = url;
           renderReading(container, ctx);
         }
       },
       onResult: (spoken, audioUrl) => {
-        const finalUrl = audioUrl || capturedAudioUrl;
+        const finalUrl = audioUrl || capturedAudioUrl || replayAudioMap[key] || null;
+        if (finalUrl) replayAudioMap[key] = finalUrl;
         const evaluated = evaluateReadingSpeech(targetText, spoken, finalUrl);
         lineResults[key] = evaluated;
         if (evaluated.score < 75) {
@@ -313,10 +344,7 @@ export function renderReading(container, ctx) {
         }
       },
       onError: (m) => ctx.showToast(m, 'error'),
-      onEnd: (audioUrl) => {
-        if (audioUrl && !lineResults[key]) {
-          lineResults[key] = evaluateReadingSpeech(targetText, '', audioUrl);
-        }
+      onEnd: () => {
         recordingKey = null;
         activeMicHandle = null;
         renderReading(container, ctx);
@@ -398,7 +426,33 @@ export function renderReading(container, ctx) {
   container.querySelectorAll('[data-line-mic]').forEach((b) =>
     b.addEventListener('click', () => {
       const idx = Number(b.dataset.lineMic);
-      toggleSpeechCapture(`${passage.id}-${idx}`, passage.lines[idx].kr, `Câu ${idx + 1}`);
+      toggleSpeechCapture(`${passage.id}-${idx}`, passage.lines[idx].kr, `Câu ${idx + 1}`, false);
+    })
+  );
+  container.querySelectorAll('[data-line-replay]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const key = b.dataset.lineReplay;
+      if (replayRecKey === key) {
+        replayRecHandle?.stop();
+        replayRecKey = null;
+        return;
+      }
+      if (activeMicHandle) { activeMicHandle.stop(); activeMicHandle = null; recordingKey = null; }
+      if (replayRecHandle) { replayRecHandle.stop(); replayRecHandle = null; }
+      replayRecKey = key;
+      renderReading(container, ctx);
+      replayRecHandle = startAudioRecorderOnly({
+        onAudioReady: (url) => {
+          replayAudioMap[key] = url;
+          if (lineResults[key]) lineResults[key].audioUrl = url;
+        },
+        onError: (m) => ctx.showToast(m, 'error'),
+        onEnd: () => {
+          replayRecKey = null;
+          replayRecHandle = null;
+          renderReading(container, ctx);
+        }
+      });
     })
   );
 
@@ -411,7 +465,7 @@ export function renderReading(container, ctx) {
   document.getElementById('rd-play-full')?.addEventListener('click', () => speakKorean(fullKr, readRate));
   document.getElementById('rd-full-listen')?.addEventListener('click', () => speakKorean(fullKr, readRate));
   document.getElementById('rd-full-mic')?.addEventListener('click', () => {
-    toggleSpeechCapture(fullKey, fullKr, 'Cả đoạn');
+    toggleSpeechCapture(fullKey, fullKr, 'Cả đoạn', true);
   });
   document.getElementById('rd-dictate-grade')?.addEventListener('click', () => {
     const val = document.getElementById('rd-dictate-fallback')?.value.trim();
