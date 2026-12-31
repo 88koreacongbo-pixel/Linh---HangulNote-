@@ -153,16 +153,26 @@ export function renderShadowing(container, ctx) {
       <!-- Right Shadowing Stage -->
       <div id="shadowing-workspace" class="lg:col-span-8 space-y-4 scroll-mt-20">
         <div class="hn-card overflow-hidden">
-          <!-- Built-in Video Player Stage (YouTube IFrame API or Local MP4) + Resize Bar -->
-          <div class="px-3 py-1.5 bg-[#fbfaf8] border-b border-[#e1ebea] flex items-center justify-between text-[11px]">
-            <span class="font-bold text-[#607377]">🎬 Kích cỡ khung video:</span>
-            <div class="inline-flex items-center rounded-lg border border-[#e1ebea] bg-white overflow-hidden">
-              ${[
-                { id: 'sm', label: 'Nhỏ' },
-                { id: 'md', label: 'Vừa' },
-                { id: 'lg', label: 'To' }
-              ].map((sz) => `
-                <button data-sh-vsize="${sz.id}" class="px-2.5 py-1 font-bold cursor-pointer ${videoSize === sz.id ? 'bg-[#15535e] text-white' : 'text-[#607377] hover:bg-[#f6f4f0]'}">${sz.label}</button>
+          <!-- Built-in Video Player Stage (YouTube IFrame API or Local MP4) + Resize & Speed Bar -->
+          <div class="px-3 py-2 bg-[#fbfaf8] border-b border-[#e1ebea] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-[#607377]">🎬 Cỡ video:</span>
+              <div class="inline-flex items-center rounded-lg border border-[#e1ebea] bg-white overflow-hidden">
+                ${[
+                  { id: 'sm', label: 'Nhỏ' },
+                  { id: 'md', label: 'Vừa' },
+                  { id: 'lg', label: 'To' }
+                ].map((sz) => `
+                  <button data-sh-vsize="${sz.id}" class="px-2 py-1 font-bold cursor-pointer ${videoSize === sz.id ? 'bg-[#15535e] text-white' : 'text-[#607377] hover:bg-[#f6f4f0]'}">${sz.label}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="flex items-center gap-1 flex-wrap">
+              <span class="font-bold text-[#607377]">⚡ Tốc độ:</span>
+              ${[0.5, 0.75, 1.0, 1.25, 1.5].map((sp) => `
+                <button data-sh-speed="${sp}" class="px-2 py-1 rounded-lg font-bold cursor-pointer transition ${
+                  speed === sp ? 'bg-[#15535e] text-white' : 'bg-white border border-[#e1ebea] text-[#607377] hover:bg-[#f6f4f0]'
+                }">${sp}x</button>
               `).join('')}
             </div>
           </div>
@@ -465,7 +475,13 @@ export function renderShadowing(container, ctx) {
       try { ytPlayer?.setPlaybackRate(speed); } catch {}
       const html5 = document.getElementById('sh-html5-video');
       if (html5) html5.playbackRate = speed;
-      renderShadowing(container, ctx);
+      container.querySelectorAll('[data-sh-speed]').forEach((btn) => {
+        const act = Number(btn.dataset.shSpeed) === speed;
+        btn.classList.toggle('bg-[#15535e]', act);
+        btn.classList.toggle('text-white', act);
+        btn.classList.toggle('text-[#607377]', !act);
+      });
+      ctx.showToast(`⚡ Tốc độ phát: ${speed}x`);
     })
   );
   document.getElementById('tog-kr')?.addEventListener('change', (e) => { showKr = e.target.checked; renderShadowing(container, ctx); });
@@ -599,7 +615,7 @@ function mountYouTubePlayer(videoId, scene) {
     currentMountedYtId = videoId;
     ytPlayer = new YT.Player('sh-yt-player-host', {
       videoId,
-      playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+      playerVars: { rel: 0, modestbranding: 1, playsinline: 1, cc_load_policy: 1, cc_lang_pref: 'ko', hl: 'ko' },
       events: {
         onReady: () => {
           try { ytPlayer.setPlaybackRate(speed); } catch {}

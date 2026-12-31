@@ -234,7 +234,11 @@ export function renderIntonationAndPhoneticsHTML(analysis) {
 // Detect all applied grammar patterns + learned vocabulary words inside any passage
 export function analyzePassageGrammarAndVocab(fullText) {
   const text = fullText || '';
-  const detectedGrammars = GRAMMAR_PATTERNS.filter((g) => g.regex.test(text));
+  const isVocabList = (text.match(/·/g) || []).length >= 2 && !/[.?!요다]/.test(text);
+  const cleanedForGrammar = text.replace(/\b(아이|오이|고양이|어린이|이야기|가수|고기)(?=\s|$|·)/g, '');
+  const detectedGrammars = isVocabList
+    ? []
+    : GRAMMAR_PATTERNS.filter((g) => g.regex.test(cleanedForGrammar));
 
   const learnedVocab = (store.state.vocab || []).filter((v) => {
     if (!v.korean || v.korean.length < 2) return false;
