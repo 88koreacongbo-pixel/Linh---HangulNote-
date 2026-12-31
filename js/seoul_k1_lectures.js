@@ -1,10 +1,10 @@
 // HangulNote — Auto-Synced Khóa Tiếng Hàn Sơ Cấp K1 (Giáo trình Seoul) Video Records, Slides & Review Exercises
 // Source: https://docs.google.com/spreadsheets/d/1ezwjNrax4pCCBoSbaE2O4QjHwkA9NjMq7RuKki27_Sk/htmlview#gid=131417737
-// Last synced: 2026-12-30
+// Last synced: 2026-12-31
 
 export const SEOUL_K1_META = {
   sheetUrl: 'https://docs.google.com/spreadsheets/d/1ezwjNrax4pCCBoSbaE2O4QjHwkA9NjMq7RuKki27_Sk/htmlview#gid=131417737',
-  lastSynced: '2026-12-30'
+  lastSynced: '2026-12-31'
 };
 
 export const SEOUL_K1_LECTURES = [
