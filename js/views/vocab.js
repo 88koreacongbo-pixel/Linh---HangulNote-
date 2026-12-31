@@ -1,4 +1,4 @@
-// View 2: Từ vựng & Cầu nối Hán-Hàn (Split-pane, Biến âm, Naver/Papago, Ẩn dịch, SRS status)
+// View 2: Từ vựng & Cầu nối Hán-Hàn — Chia theo từng bài để ôn (Lesson Grouping + Per-Lesson Flashcard Review + Biến âm + SRS)
 
 import { store } from '../store.js';
 import { VOCAB_IMAGES } from '../data_extra.js';
@@ -6,17 +6,58 @@ import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
 import { speakKorean, lookupAndEnrichWord } from '../ai.js';
 
 let selectedVocabId = null;
+let filterLessonId = 'all'; // 'all' | lessonId | 'custom'
 let filterStatus = 'all';
 let searchQuery = '';
 let hideViTranslation = false;
 
+// Per-Lesson Flashcard Review Mode
+let reviewMode = false;
+let reviewQueue = [];
+let reviewIdx = 0;
+let reviewFlipped = false;
+
+function getLessonMetaMap() {
+  const map = {};
+  (store.getAllLessons() || []).forEach((l) => {
+    map[l.id] = l;
+  });
+  return map;
+}
+
+function getLessonGroupKey(v) {
+  return v.lessonId || 'custom';
+}
+
+function getLessonGroupLabel(key, lessonMap) {
+  if (key === 'custom') return 'Từ đã lưu & Tự thêm';
+  const l = lessonMap[key];
+  if (l) return l.title;
+  return key;
+}
+
 export function renderVocab(container, ctx) {
   const allVocab = store.state.vocab;
+  const lessonMap = getLessonMetaMap();
+
+  // Build ordered list of lessons that actually have vocab
+  const groupCounts = {};
+  allVocab.forEach((v) => {
+    const k = getLessonGroupKey(v);
+    groupCounts[k] = (groupCounts[k] || 0) + 1;
+  });
+  const orderedLessonKeys = [
+    ...(store.getAllLessons() || []).map((l) => l.id).filter((id) => groupCounts[id] > 0),
+    ...Object.keys(groupCounts).filter((k) => k !== 'custom' && !lessonMap[k]),
+    ...(groupCounts.custom ? ['custom'] : [])
+  ];
+
   const filtered = allVocab.filter((v) => {
+    const matchLesson = filterLessonId === 'all' || getLessonGroupKey(v) === filterLessonId;
     const matchStatus = filterStatus === 'all' || v.status === filterStatus;
     const q = searchQuery.toLowerCase().trim();
     const matchQ = !q || v.korean.includes(q) || v.meaning.toLowerCase().includes(q) || (v.book || '').toLowerCase().includes(q);
-    return matchStatus && matchQ;
+    return matchLesson && matchStatus && matchQ;
   });
 
   if (!selectedVocabId || !filtered.some((v) => v.id === selectedVocabId)) {
@@ -24,20 +65,45 @@ export function renderVocab(container, ctx) {
   }
   const active = allVocab.find((v) => v.id === selectedVocabId);
 
+  // Group filtered vocab by lesson for clean visual study
+  const grouped = {};
+  filtered.forEach((v) => {
+    const k = getLessonGroupKey(v);
+    if (!grouped[k]) grouped[k] = [];
+    grouped[k].push(v);
+  });
+  const visibleGroupKeys = orderedLessonKeys.filter((k) => grouped[k]?.length);
+
   container.innerHTML = `
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      <!-- Left List -->
-      <div class="lg:col-span-5 hn-card p-4 space-y-3">
-        <div class="flex items-center gap-2">
-          <div class="relative flex-1">
-            <input id="vocab-search" type="text" value="${searchQuery}" placeholder="Tìm từ tiếng Hàn hoặc nghĩa Việt..." class="w-full pl-3 pr-3 py-2 text-sm border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e]" />
+    <div class="space-y-4">
+      <!-- Top Lesson Selector Bar ("Chia theo từng bài để ôn") -->
+      <div class="hn-card p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold text-[#15535e] uppercase">📚 Ôn từ vựng theo từng bài học</div>
+            <div class="text-[11px] text-[#607377]">Chọn bài cụ thể bên dưới rồi bấm <strong>⚡ Ôn Flashcard bài này</strong> để thuộc nhanh theo đúng giáo trình.</div>
           </div>
-          <button id="btn-add-vocab" class="hn-btn-primary px-3 py-2 text-xs shrink-0 cursor-pointer">+ Thêm từ</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btn-start-lesson-flashcard" class="hn-btn-primary px-3.5 py-1.5 text-xs cursor-pointer">
+              ${reviewMode ? '← Quay lại danh sách' : `⚡ Ôn Flashcard (${filtered.length} từ)`}
+            </button>
+            <button id="btn-add-vocab" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">+ Thêm từ</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="vocab-lesson-select" class="flex-1 min-w-[210px] px-3 py-2 text-xs font-bold border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]">
+            <option value="all" ${filterLessonId === 'all' ? 'selected' : ''}>Tất cả các bài (${allVocab.length} từ · ${orderedLessonKeys.length} nhóm)</option>
+            ${orderedLessonKeys.map((k) => `
+              <option value="${k}" ${filterLessonId === k ? 'selected' : ''}>${getLessonGroupLabel(k, lessonMap)} (${groupCounts[k]} từ)</option>
+            `).join('')}
+          </select>
+          <input id="vocab-search" type="text" value="${searchQuery}" placeholder="Tìm từ Hàn hoặc nghĩa Việt..." class="flex-1 min-w-[180px] px-3 py-2 text-xs border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]" />
         </div>
 
         <div class="flex flex-wrap gap-1.5">
           ${[
-            { id: 'all', label: `Tất cả (${allVocab.length})` },
+            { id: 'all', label: `Tất cả (${filtered.length})` },
             { id: 'new', label: 'Mới' },
             { id: 'learning', label: 'Đang học' },
             { id: 'mastered', label: 'Đã thuộc' }
@@ -47,38 +113,62 @@ export function renderVocab(container, ctx) {
             }">${f.label}</button>
           `).join('')}
         </div>
+      </div>
 
-        <div class="space-y-1.5 max-h-[60vh] overflow-y-auto pr-1">
-          ${filtered.length === 0 ? `<div class="text-xs text-[#607377] py-6 text-center">Không tìm thấy từ phù hợp.</div>` : filtered.map((v) => {
-            const ph = analyzePhonetics(v.korean);
-            const isSel = v.id === selectedVocabId;
-            const statusCls = v.status === 'mastered' ? 'badge-sage' : v.status === 'learning' ? 'badge-amber' : 'badge-teal';
-            const statusLabel = v.status === 'mastered' ? 'Đã thuộc' : v.status === 'learning' ? 'Đang học' : 'Mới';
-            return `
-              <button data-select-vocab="${v.id}" class="w-full text-left p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
-                isSel ? 'bg-[#e7f2f3] border-[#15535e]' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
-              }">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="text-xl shrink-0">${v.emoji || '🇰🇷'}</span>
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-1.5">
-                      <span class="font-bold text-sm kr text-[#172b30]">${v.korean}</span>
-                      <span class="text-[11px] kr text-[#15535e]">[${ph.phonetic}]</span>
+      ${reviewMode ? renderLessonFlashcardHTML() : `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <!-- Left List Grouped by Lesson -->
+          <div class="lg:col-span-5 hn-card p-4 space-y-3">
+            <div class="space-y-3 max-h-[65vh] overflow-y-auto pr-1">
+              ${visibleGroupKeys.length === 0
+                ? `<div class="text-xs text-[#607377] py-6 text-center">Không tìm thấy từ phù hợp trong bài này.</div>`
+                : visibleGroupKeys.map((gKey) => {
+                  const items = grouped[gKey];
+                  const masteredInGroup = items.filter((x) => x.status === 'mastered').length;
+                  return `
+                    <div class="space-y-1.5">
+                      <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[#f6f4f0] border border-[#e1ebea]">
+                        <div class="min-w-0">
+                          <div class="text-xs font-extrabold text-[#15535e] truncate">📘 ${getLessonGroupLabel(gKey, lessonMap)}</div>
+                          <div class="text-[10px] text-[#607377]">Đã thuộc ${masteredInGroup}/${items.length} từ</div>
+                        </div>
+                        <button data-review-group="${gKey}" class="hn-btn-soft px-2.5 py-1 text-[11px] shrink-0 cursor-pointer">⚡ Ôn bài này</button>
+                      </div>
+                      ${items.map((v) => {
+                        const ph = analyzePhonetics(v.korean);
+                        const isSel = v.id === selectedVocabId;
+                        const statusCls = v.status === 'mastered' ? 'badge-sage' : v.status === 'learning' ? 'badge-amber' : 'badge-teal';
+                        const statusLabel = v.status === 'mastered' ? 'Đã thuộc' : v.status === 'learning' ? 'Đang học' : 'Mới';
+                        return `
+                          <button data-select-vocab="${v.id}" class="w-full text-left p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
+                            isSel ? 'bg-[#e7f2f3] border-[#15535e]' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
+                          }">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                              <span class="text-xl shrink-0">${v.emoji || '🇰🇷'}</span>
+                              <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                  <span class="font-bold text-sm kr text-[#172b30]">${v.korean}</span>
+                                  <span class="text-[11px] kr text-[#15535e]">[${ph.phonetic}]</span>
+                                </div>
+                                <div class="text-xs text-[#607377] truncate">${v.meaning}</div>
+                              </div>
+                            </div>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusCls}">${statusLabel}</span>
+                          </button>
+                        `;
+                      }).join('')}
                     </div>
-                    <div class="text-xs text-[#607377] truncate">${v.meaning}</div>
-                  </div>
-                </div>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusCls}">${statusLabel}</span>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      </div>
+                  `;
+                }).join('')}
+            </div>
+          </div>
 
-      <!-- Right Detail Panel -->
-      <div class="lg:col-span-7 hn-card p-5 space-y-5" id="vocab-detail-panel">
-        ${active ? renderVocabDetailHTML(active) : '<div class="text-sm text-[#607377] py-10 text-center">Chọn một từ bên trái để xem chi tiết.</div>'}
-      </div>
+          <!-- Right Detail Panel -->
+          <div class="lg:col-span-7 hn-card p-5 space-y-5 scroll-mt-20" id="vocab-detail-panel">
+            ${active ? renderVocabDetailHTML(active, lessonMap) : '<div class="text-sm text-[#607377] py-10 text-center">Chọn một từ bên trái để xem chi tiết.</div>'}
+          </div>
+        </div>
+      `}
     </div>
 
     <!-- Add Word Modal -->
@@ -93,6 +183,10 @@ export function renderVocab(container, ctx) {
           <button id="btn-ai-autofill-vocab" class="hn-btn-soft px-3 py-2 text-xs shrink-0 cursor-pointer">✨ AI tự điền</button>
         </div>
         <input id="new-v-vi" type="text" placeholder="Nghĩa tiếng Việt" class="w-full px-3 py-2 text-sm border border-[#e1ebea] rounded-xl" />
+        <select id="new-v-lesson" class="w-full px-3 py-2 text-xs border border-[#e1ebea] rounded-xl bg-white">
+          <option value="">Thuộc nhóm: Tự thêm</option>
+          ${(store.getAllLessons() || []).map((l) => `<option value="${l.id}" ${filterLessonId === l.id ? 'selected' : ''}>${l.title}</option>`).join('')}
+        </select>
         <input id="new-v-img" type="text" placeholder="Link ảnh minh họa (tuỳ chọn - dán URL ảnh)" class="w-full px-3 py-2 text-sm border border-[#e1ebea] rounded-xl" />
         <input id="new-v-ex-kr" type="text" placeholder="Ví dụ tiếng Hàn (tuỳ chọn)" class="w-full px-3 py-2 text-sm kr border border-[#e1ebea] rounded-xl" />
         <input id="new-v-ex-vi" type="text" placeholder="Dịch ví dụ tiếng Việt (tuỳ chọn)" class="w-full px-3 py-2 text-sm border border-[#e1ebea] rounded-xl" />
@@ -101,9 +195,17 @@ export function renderVocab(container, ctx) {
     </div>
   `;
 
+  // Bindings
+  document.getElementById('vocab-lesson-select')?.addEventListener('change', (e) => {
+    filterLessonId = e.target.value;
+    reviewMode = false;
+    renderVocab(container, ctx);
+  });
   document.getElementById('vocab-search')?.addEventListener('input', (e) => {
     searchQuery = e.target.value;
     renderVocab(container, ctx);
+    const inp = document.getElementById('vocab-search');
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   });
   container.querySelectorAll('[data-vfilter]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -115,11 +217,65 @@ export function renderVocab(container, ctx) {
     b.addEventListener('click', () => {
       selectedVocabId = b.dataset.selectVocab;
       renderVocab(container, ctx);
+      ctx.scrollToWorkspace?.('vocab-detail-panel');
     })
   );
 
+  // Start Flashcard Review for filtered lesson or specific group
+  const startFlashcards = (list) => {
+    if (!list.length) return ctx.showToast('Không có từ nào trong bài này để ôn.', 'error');
+    reviewQueue = list.map((v) => v.id);
+    reviewIdx = 0;
+    reviewFlipped = false;
+    reviewMode = true;
+    renderVocab(container, ctx);
+  };
+  document.getElementById('btn-start-lesson-flashcard')?.addEventListener('click', () => {
+    if (reviewMode) {
+      reviewMode = false;
+      renderVocab(container, ctx);
+    } else {
+      startFlashcards(filtered);
+    }
+  });
+  container.querySelectorAll('[data-review-group]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const gKey = b.dataset.reviewGroup;
+      filterLessonId = gKey;
+      startFlashcards(grouped[gKey] || []);
+    })
+  );
+
+  // Flashcard controls
+  if (reviewMode) {
+    const curCard = allVocab.find((v) => v.id === reviewQueue[reviewIdx]);
+    document.getElementById('fc-speak')?.addEventListener('click', () => curCard && speakKorean(curCard.korean, 0.9));
+    document.getElementById('fc-flip')?.addEventListener('click', () => { reviewFlipped = !reviewFlipped; renderVocab(container, ctx); });
+    document.getElementById('fc-mark-hard')?.addEventListener('click', () => {
+      if (curCard) store.setVocabStatus(curCard.id, 'learning');
+      reviewIdx += 1;
+      reviewFlipped = false;
+      renderVocab(container, ctx);
+    });
+    document.getElementById('fc-mark-easy')?.addEventListener('click', () => {
+      if (curCard) store.setVocabStatus(curCard.id, 'mastered');
+      reviewIdx += 1;
+      reviewFlipped = false;
+      renderVocab(container, ctx);
+    });
+    document.getElementById('fc-restart')?.addEventListener('click', () => {
+      reviewIdx = 0;
+      reviewFlipped = false;
+      renderVocab(container, ctx);
+    });
+    document.getElementById('fc-exit')?.addEventListener('click', () => {
+      reviewMode = false;
+      renderVocab(container, ctx);
+    });
+  }
+
   // Detail bindings
-  if (active) {
+  if (active && !reviewMode) {
     document.getElementById('vd-speak-norm')?.addEventListener('click', () => speakKorean(active.korean, 0.95));
     document.getElementById('vd-speak-slow')?.addEventListener('click', () => speakKorean(active.korean, 0.65));
     document.getElementById('vd-toggle-vi')?.addEventListener('click', () => {
@@ -164,6 +320,7 @@ export function renderVocab(container, ctx) {
   document.getElementById('save-new-vocab')?.addEventListener('click', () => {
     const kr = document.getElementById('new-v-kr').value.trim();
     const vi = document.getElementById('new-v-vi').value.trim();
+    const lessonId = document.getElementById('new-v-lesson')?.value || '';
     const imgUrl = document.getElementById('new-v-img')?.value.trim() || '';
     const exKr = document.getElementById('new-v-ex-kr').value.trim();
     const exVi = document.getElementById('new-v-ex-vi').value.trim();
@@ -171,6 +328,7 @@ export function renderVocab(container, ctx) {
     const res = store.addOrUpdateVocab({
       korean: kr,
       meaning: vi,
+      lessonId: lessonId || undefined,
       imageUrl: imgUrl,
       hanja: lastAutoEnriched?.hanja || [],
       tip: lastAutoEnriched?.tip || '',
@@ -184,11 +342,70 @@ export function renderVocab(container, ctx) {
   });
 }
 
-function renderVocabDetailHTML(v) {
+function renderLessonFlashcardHTML() {
+  const allVocab = store.state.vocab;
+  if (reviewIdx >= reviewQueue.length) {
+    return `
+      <div class="hn-card p-8 text-center space-y-4 max-w-lg mx-auto">
+        <div class="text-4xl">🎉</div>
+        <h3 class="text-lg font-extrabold text-[#172b30]">Hoàn thành bộ Flashcard (${reviewQueue.length} từ)!</h3>
+        <p class="text-xs text-[#607377]">Bạn có thể ôn lại thêm vòng nữa hoặc quay về danh sách chọn bài tiếp theo.</p>
+        <div class="flex justify-center gap-2">
+          <button id="fc-restart" class="hn-btn-primary px-4 py-2 text-xs cursor-pointer">🔁 Ôn lại bài này</button>
+          <button id="fc-exit" class="hn-btn-outline px-4 py-2 text-xs cursor-pointer">← Chọn bài khác</button>
+        </div>
+      </div>
+    `;
+  }
+  const card = allVocab.find((v) => v.id === reviewQueue[reviewIdx]);
+  if (!card) return '';
+  const ph = analyzePhonetics(card.korean);
+  const pct = Math.round(((reviewIdx + 1) / reviewQueue.length) * 100);
+  return `
+    <div class="hn-card p-6 max-w-lg mx-auto space-y-4">
+      <div class="flex items-center justify-between text-xs text-[#607377]">
+        <span>Thẻ <strong>${reviewIdx + 1} / ${reviewQueue.length}</strong></span>
+        <span>${pct}%</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-[#f4f7f7] overflow-hidden">
+        <div class="h-full bg-[#15535e] transition-all" style="width:${pct}%"></div>
+      </div>
+
+      <div class="p-6 rounded-2xl bg-[#fbfaf8] border border-[#e1ebea] text-center space-y-2.5">
+        <div class="text-3xl">${card.emoji || '🇰🇷'}</div>
+        <div class="text-3xl font-extrabold kr text-[#172b30]">${card.korean}</div>
+        <div class="text-sm font-bold kr text-[#15535e]">[${ph.phonetic}]</div>
+        <button id="fc-speak" class="hn-btn-soft px-3.5 py-1.5 text-xs cursor-pointer">🔊 Nghe phát âm</button>
+      </div>
+
+      ${!reviewFlipped ? `
+        <button id="fc-flip" class="w-full hn-btn-primary py-3 text-sm cursor-pointer">Lật xem nghĩa & Ví dụ</button>
+      ` : `
+        <div class="p-4 rounded-xl bg-white border border-[#e1ebea] space-y-2">
+          <div class="text-lg font-extrabold text-[#172b30]">${card.meaning}</div>
+          ${card.hanja?.length ? `<div class="text-xs font-semibold text-[#15535e]">Hán-Việt: ${card.hanja.map((h) => `${h.char}(${h.hanViet})`).join(' + ')}</div>` : ''}
+          ${card.examples?.[0] ? `
+            <div class="p-2.5 rounded-lg bg-[#f6f4f0] text-xs">
+              <div class="kr font-bold text-[#172b30]">${card.examples[0].kr}</div>
+              <div class="text-[#607377] mt-0.5">${card.examples[0].vi}</div>
+            </div>
+          ` : ''}
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="fc-mark-hard" class="py-2.5 rounded-xl text-xs font-bold badge-amber cursor-pointer">🔁 Chưa chắc (Đang học)</button>
+          <button id="fc-mark-easy" class="py-2.5 rounded-xl text-xs font-bold badge-sage cursor-pointer">✓ Đã thuộc!</button>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderVocabDetailHTML(v, lessonMap) {
   const ph = analyzePhonetics(v.korean);
   const imgUrl = v.imageUrl || VOCAB_IMAGES[v.korean] || '';
   const naverUrl = `https://dict.naver.com/vikodict/#/search?query=${encodeURIComponent(v.korean)}`;
   const papagoUrl = `https://papago.naver.com/?sk=ko&tk=vi&st=${encodeURIComponent(v.korean)}`;
+  const lessonLabel = getLessonGroupLabel(getLessonGroupKey(v), lessonMap);
 
   return `
     <!-- Header card with real illustration photo -->
@@ -199,6 +416,7 @@ function renderVocabDetailHTML(v) {
           : `<div class="w-20 h-20 rounded-2xl bg-[#e7f2f3] flex items-center justify-center text-3xl shrink-0">${v.emoji || '🇰🇷'}</div>`
         }
         <div>
+          <div class="text-[11px] font-bold text-[#607377] mb-1">📘 ${lessonLabel}</div>
           <div class="flex items-center gap-2 flex-wrap">
             <h2 class="text-3xl font-extrabold kr text-[#172b30]">${v.korean}</h2>
             <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full badge-teal">${v.partOfSpeech || 'Từ vựng'}</span>
@@ -248,59 +466,52 @@ function renderVocabDetailHTML(v) {
 
     <!-- Tip / Pronunciation note -->
     ${v.tip ? `
-      <div class="p-3 rounded-xl bg-[#fdf7e6] border border-[#f0dfa8] text-xs text-[#8c6209]">
-        <strong>💡 Ghi chú phát âm & cách dùng:</strong> ${v.tip}
+      <div class="p-3 rounded-xl bg-[#fdf7e6] border border-[#f0dfa8] text-xs text-[#6e5210]">
+        💡 <strong>Mẹo nhớ & Phát âm:</strong> ${v.tip}
       </div>
     ` : ''}
 
-    <!-- Hanja-Viet Bridge -->
-    <div>
-      <div class="text-xs font-bold text-[#607377] uppercase tracking-wide mb-2">Phân tích Hán-Hàn (Cầu nối Hán-Việt)</div>
-      ${v.hanja && v.hanja.length ? `
+    <!-- Hanja Bridge -->
+    ${v.hanja && v.hanja.length ? `
+      <div class="space-y-2">
+        <div class="text-xs font-bold text-[#607377] uppercase tracking-wider">Cầu nối Hán-Hàn (Hanja Bridge)</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           ${v.hanja.map((h) => `
-            <div class="p-3 rounded-xl border border-[#e1ebea] bg-[#f9fbfb] space-y-1.5">
+            <div class="p-3 rounded-xl border border-[#e1ebea] bg-[#fbfaf8] space-y-1.5">
               <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-[#15535e] text-white font-extrabold flex items-center justify-center kr text-base">${h.char}</div>
+                <span class="w-9 h-9 rounded-lg bg-[#e7f2f3] text-[#15535e] font-extrabold text-base flex items-center justify-center kr">${h.char}</span>
                 <div>
-                  <div class="font-bold text-sm text-[#172b30]">${h.hanViet} <span class="text-xs font-normal text-[#607377]">(${h.hanja})</span></div>
-                  <div class="text-xs text-[#607377]">${h.meaning}</div>
+                  <div class="font-bold text-sm text-[#172b30]">${h.hanViet} <span class="text-xs text-[#607377]">(${h.hanja})</span></div>
+                  <div class="text-[11px] text-[#607377]">${h.meaning}</div>
                 </div>
               </div>
-              ${h.related?.length ? `
-                <div class="text-[11px] text-[#15535e] pt-1 border-t border-[#e1ebea] kr">
-                  Mạng từ cùng gốc: ${h.related.map((r) => `<span class="inline-block mr-1.5">${makeInteractiveKorean(r)}</span>`).join('')}
-                </div>
-              ` : ''}
+              ${h.related?.length ? `<div class="text-[11px] text-[#15535e] kr">Cùng gốc: ${h.related.join(' · ')}</div>` : ''}
             </div>
           `).join('')}
         </div>
-      ` : `<div class="text-xs text-[#607377] p-3 rounded-xl bg-[#f4f7f7]">Đây là từ thuần Hàn (고유어), không có gốc Hán-Việt.</div>`}
-    </div>
-
-    <!-- Bilingual Examples with Hide Translation -->
-    <div class="space-y-2">
-      <div class="flex items-center justify-between">
-        <div class="text-xs font-bold text-[#607377] uppercase tracking-wide">Ví dụ song ngữ (Chạm từ bất kỳ để tra)</div>
-        <button id="vd-toggle-vi" class="text-xs font-semibold text-[#15535e] hover:underline cursor-pointer">
-          ${hideViTranslation ? 'Hiện nghĩa tiếng Việt' : 'Ẩn dịch để tự luyện'}
-        </button>
       </div>
-      ${(v.examples || []).map((ex) => {
-        const exPh = analyzePhonetics(ex.kr);
-        return `
-          <div class="p-3.5 rounded-xl border border-[#e1ebea] bg-white flex items-start justify-between gap-3">
-            <div class="space-y-1">
-              <div class="kr font-semibold text-sm text-[#172b30]">${makeInteractiveKorean(ex.kr)}</div>
-              <div class="kr text-xs text-[#15535e]">[${exPh.phonetic}]</div>
-              ${!hideViTranslation ? `<div class="text-xs text-[#607377]">${ex.vi}</div>` : `<div class="text-xs italic text-[#aac4c5]">Đã ẩn dịch tiếng Việt</div>`}
+    ` : ''}
+
+    <!-- Contextual Examples -->
+    ${v.examples && v.examples.length ? `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold text-[#607377] uppercase tracking-wider">Ví dụ ngữ cảnh (Chạm từ để tra)</div>
+          <button id="vd-toggle-vi" class="text-xs font-semibold text-[#15535e] hover:underline cursor-pointer">${hideViTranslation ? 'Hiện dịch Việt' : 'Ẩn dịch Việt để tự dịch'}</button>
+        </div>
+        <div class="space-y-2">
+          ${v.examples.map((ex) => `
+            <div class="p-3 rounded-xl bg-[#fbfaf8] border border-[#e1ebea] flex items-start justify-between gap-2">
+              <div>
+                <div class="kr text-sm font-bold text-[#172b30]">${makeInteractiveKorean(ex.kr)}</div>
+                <div class="kr text-xs text-[#15535e] mt-0.5">[${analyzePhonetics(ex.kr).phonetic}]</div>
+                ${!hideViTranslation ? `<div class="text-xs text-[#607377] mt-1">${ex.vi}</div>` : ''}
+              </div>
+              <button data-speak-ex="${ex.kr}" class="hn-btn-outline p-1.5 shrink-0 cursor-pointer"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></button>
             </div>
-            <button data-speak-ex="${ex.kr}" class="hn-btn-outline p-2 shrink-0 cursor-pointer" title="Nghe ví dụ">
-              <i data-lucide="volume-2" class="w-3.5 h-3.5 text-[#15535e]"></i>
-            </button>
-          </div>
-        `;
-      }).join('')}
-    </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
   `;
 }

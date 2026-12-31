@@ -12,6 +12,7 @@ const VUONUOM_COURSE_URL = 'https://vuonuomkhupho.com/learn/66';
 let selectedId = SEOUL_K1_LECTURES[0].id;
 let viewMode = 'vuonuom_slide'; // 'vuonuom_slide' | 'vuonuom' | 'video' | 'slide' | 'both'
 let pinVideoTop = false; // Sticky video on top for mobile while scrolling Slide/Notebook
+let videoSize = 'md'; // 'sm' (170px) | 'md' (240px / compact) | 'lg' (full 16:9)
 let showInlineNotebook = true; // Inline Notebook right inside Seoul K1!
 let k1ActiveNoteId = null;
 let showReviewPanel = true;
@@ -193,9 +194,18 @@ export function renderSeoulK1(container, ctx) {
               <button data-k1-mode="both" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'both' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎬 Video riêng + 📄 Slide</button>
               <button data-k1-mode="slide" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'slide' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">📄 Chỉ Slide</button>
             </div>
-            <div class="flex items-center gap-2 text-[11px]">
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <div class="inline-flex items-center rounded-lg border border-[#e1ebea] bg-white overflow-hidden">
+                ${[
+                  { id: 'sm', label: 'Nhỏ' },
+                  { id: 'md', label: 'Vừa' },
+                  { id: 'lg', label: 'To' }
+                ].map((sz) => `
+                  <button data-k1-vsize="${sz.id}" class="px-2 py-1 font-bold cursor-pointer ${videoSize === sz.id ? 'bg-[#15535e] text-white' : 'text-[#607377] hover:bg-[#f6f4f0]'}">${sz.label}</button>
+                `).join('')}
+              </div>
               <button id="k1-pin-video" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer ${pinVideoTop ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}" title="Ghim khung video trên cùng khi cuộn xem Slide hoặc ghi Vở trên điện thoại">
-                📌 ${pinVideoTop ? 'Đang ghim Video' : 'Ghim Video'}
+                📌 ${pinVideoTop ? 'Đang ghim' : 'Ghim Video'}
               </button>
               <a href="${VUONUOM_COURSE_URL}" target="_blank" rel="noopener" class="text-[#15535e] font-bold hover:underline">↗️ Vườn Ươm</a>
             </div>
@@ -208,7 +218,7 @@ export function renderSeoulK1(container, ctx) {
                   <div class="text-xs font-extrabold text-[#15535e]">🎓 Vườn Ươm Khu Phố — Khóa 66</div>
                   <a href="${VUONUOM_COURSE_URL}" target="_blank" rel="noopener" class="hn-btn-primary px-3 py-1 text-[11px] shrink-0">↗️ Mở tab ngoài (Đăng nhập Google)</a>
                 </div>
-                <div class="aspect-video rounded-xl overflow-hidden border border-[#e1ebea] bg-black">
+                <div class="${videoSize === 'sm' ? 'h-[175px]' : videoSize === 'md' ? 'h-[250px] sm:h-[310px]' : 'aspect-video'} rounded-xl overflow-hidden border border-[#e1ebea] bg-black transition-all">
                   <iframe class="w-full h-full" src="${VUONUOM_COURSE_URL}" title="Vườn Ươm Khu Phố - Khóa 66" allow="autoplay; fullscreen" allowfullscreen></iframe>
                 </div>
               </div>
@@ -218,14 +228,14 @@ export function renderSeoulK1(container, ctx) {
               localBlob ? `
                 <div class="${pinVideoTop ? 'sticky top-2 z-20 bg-white p-2 rounded-2xl shadow-lg border border-[#e1ebea]' : ''} space-y-1.5">
                   <div class="text-xs font-bold text-[#15535e]">🎬 Video từ máy — ${lec.session}: ${lec.title}</div>
-                  <div class="aspect-video rounded-xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm">
+                  <div class="${videoSize === 'sm' ? 'h-[175px]' : videoSize === 'md' ? 'h-[250px] sm:h-[310px]' : 'aspect-video'} rounded-xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm transition-all">
                     <video src="${localBlob}" controls class="w-full h-full"></video>
                   </div>
                 </div>
               ` : (customEmbed || lec.videoEmbed) ? `
                 <div class="${pinVideoTop ? 'sticky top-2 z-20 bg-white p-2 rounded-2xl shadow-lg border border-[#e1ebea]' : ''} space-y-1.5">
                   <div class="text-xs font-bold text-[#15535e]">🎬 Video — ${lec.session}: ${lec.title} ${customEmbed ? '(Link riêng)' : '(Drive)'}</div>
-                  <div class="aspect-video rounded-xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm">
+                  <div class="${videoSize === 'sm' ? 'h-[175px]' : videoSize === 'md' ? 'h-[250px] sm:h-[310px]' : 'aspect-video'} rounded-xl overflow-hidden border border-[#e1ebea] bg-black shadow-sm transition-all">
                     <iframe class="w-full h-full" loading="lazy" src="${customEmbed || lec.videoEmbed}" allow="autoplay; fullscreen" allowfullscreen></iframe>
                   </div>
                 </div>
@@ -481,6 +491,12 @@ export function renderSeoulK1(container, ctx) {
     showInlineNotebook = !showInlineNotebook;
     renderSeoulK1(container, ctx);
   });
+  container.querySelectorAll('[data-k1-vsize]').forEach((b) =>
+    b.addEventListener('click', () => {
+      videoSize = b.dataset.k1Vsize;
+      renderSeoulK1(container, ctx);
+    })
+  );
   document.getElementById('k1-pin-video')?.addEventListener('click', () => {
     pinVideoTop = !pinVideoTop;
     ctx.showToast(pinVideoTop ? '📌 Đã ghim khung Video trên cùng — bạn có thể cuộn xem Slide & ghi Vở bên dưới!' : 'Đã bỏ ghim khung Video.');
