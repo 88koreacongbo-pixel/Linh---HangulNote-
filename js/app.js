@@ -175,10 +175,22 @@ function updateHeaderStats() {
   }
 }
 
+export function scrollToWorkspace(idOrEl) {
+  requestAnimationFrame(() => {
+    const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+    if (!el) return;
+    const header = document.getElementById('app-header');
+    const offset = header && !header.classList.contains('hidden') ? header.offsetHeight + 12 : 14;
+    const top = el.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  });
+}
+
 function renderCurrentView() {
   const container = document.getElementById('app-main');
   const ctx = {
     navigate,
+    scrollToWorkspace,
     openLookupPopup,
     openSRSModal,
     openTutorWithPrompt,
@@ -424,10 +436,11 @@ async function handleTutorSubmit(question, contextHint = '') {
   const q = question.trim();
   if (!q) return;
   tutorHistory.push({ role: 'user', text: q });
+  const historySnapshot = tutorHistory.slice();
   tutorHistory.push({ role: 'ai', text: 'Đang suy nghĩ...' });
   renderTutorMessages();
 
-  const reply = await askTutorAI(q, contextHint || `Màn hình hiện tại: ${currentView}`);
+  const reply = await askTutorAI(q, contextHint || `Màn hình hiện tại: ${currentView}`, historySnapshot);
   tutorHistory[tutorHistory.length - 1] = { role: 'ai', text: reply };
   renderTutorMessages();
 }
@@ -438,21 +451,41 @@ function openSettingsModal() {
   const body = document.getElementById('settings-body');
   const s = store.state.settings;
   const cloudUser = getCloudUser();
+  const connected = hasGeminiKey();
   modal.classList.remove('hidden');
 
   body.innerHTML = `
     <div class="space-y-3">
-      <div class="font-bold text-sm text-[#172b30]">1. Kết nối Gemini AI (Chống lỗi API + Tự chuyển model dự phòng)</div>
-      <p class="text-xs text-[#607377]">Nhập Gemini API Key (miễn phí tại aistudio.google.com). Hệ thống tự thử lần lượt <code>2.5-flash → 2.0-flash → 1.5-flash</code> và tự retry khi quá tải để tránh lỗi API.</p>
-      <div class="space-y-2">
-        <label class="block text-xs font-semibold text-[#172b30]">Gemini API Key</label>
-        <input id="set-api-key" type="password" value="${s.geminiApiKey || ''}" placeholder="AIzaSy..." class="w-full px-3 py-2 text-sm border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e]" />
+      <div class="flex items-center justify-between gap-2">
+        <div class="font-bold text-sm text-[#172b30]">1. Kết nối Gemini AI (Hỏi đáp chuyên sâu & Tạo đề)</div>
+        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${connected ? 'badge-sage' : 'badge-amber'}">
+          ${connected ? '● Đã gắn Key' : '○ Chưa gắn Key'}
+        </span>
       </div>
-      <div class="grid grid-cols-2 gap-3">
+
+      <div class="p-3 rounded-xl bg-[#f9fbfb] border border-[#e1ebea] text-xs text-[#607377] space-y-1.5">
+        <div class="font-bold text-[#172b30]">Hướng dẫn lấy Gemini API Key miễn phí (30 giây):</div>
+        <div>1. Bấm <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-[#15535e] font-bold underline">mở Google AI Studio (aistudio.google.com/apikey) ↗</a></div>
+        <div>2. Đăng nhập Google → bấm <strong>Create API key</strong> → copy đoạn mã bắt đầu bằng <code>AIza...</code></div>
+        <div>3. Dán vào ô bên dưới và bấm <strong>Lưu & Kiểm tra kết nối</strong>. (Key chỉ lưu cục bộ trên trình duyệt của bạn).</div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-xs font-semibold text-[#172b30]">Gemini API Key</label>
+        <div class="flex gap-1.5">
+          <input id="set-api-key" type="password" value="${s.geminiApiKey || ''}" placeholder="Dán mã AIzaSy... vào đây" class="flex-1 px-3 py-2 text-sm border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e]" />
+          <button id="toggle-key-vis" type="button" class="hn-btn-outline px-3 py-2 text-xs cursor-pointer" title="Hiện / Ẩn API Key">👁️</button>
+          ${s.geminiApiKey ? `<button id="clear-api-key" type="button" class="hn-btn-outline px-2.5 py-2 text-xs text-[#a83d5d] cursor-pointer" title="Xoá Key">Xoá</button>` : ''}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold text-[#172b30] mb-1">Model ưu tiên</label>
           <select id="set-model" class="w-full px-3 py-2 text-sm border border-[#e1ebea] rounded-xl bg-white">
-            <option value="gemini-2.5-flash" ${s.geminiModel === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash (Khuyên dùng)</option>
+            <option value="gemini-2.5-flash" ${s.geminiModel === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash (Nhanh · Khuyên dùng)</option>
+            <option value="gemini-2.5-pro" ${s.geminiModel === 'gemini-2.5-pro' ? 'selected' : ''}>gemini-2.5-pro (Giải thích rất sâu)</option>
+            <option value="gemini-2.5-flash-lite" ${s.geminiModel === 'gemini-2.5-flash-lite' ? 'selected' : ''}>gemini-2.5-flash-lite (Siêu nhẹ)</option>
             <option value="gemini-2.0-flash" ${s.geminiModel === 'gemini-2.0-flash' ? 'selected' : ''}>gemini-2.0-flash</option>
           </select>
         </div>
@@ -461,10 +494,12 @@ function openSettingsModal() {
           <input id="set-tts-rate" type="range" min="0.6" max="1.3" step="0.05" value="${s.ttsRate}" class="w-full accent-[#15535e] mt-2" />
         </div>
       </div>
+
       <div class="flex flex-wrap gap-2">
-        <button id="save-settings-btn" class="hn-btn-primary px-4 py-2 text-xs cursor-pointer">Lưu cài đặt</button>
-        <button id="test-gemini-btn" class="hn-btn-soft px-3.5 py-2 text-xs cursor-pointer">🔌 Kiểm tra kết nối Gemini</button>
+        <button id="save-and-test-btn" class="hn-btn-primary px-4 py-2 text-xs cursor-pointer">Lưu & Kiểm tra kết nối</button>
+        <button id="save-settings-btn" class="hn-btn-soft px-3.5 py-2 text-xs cursor-pointer">Chỉ lưu cài đặt</button>
       </div>
+      <div id="gemini-test-status" class="hidden p-2.5 rounded-xl text-xs font-semibold"></div>
     </div>
 
     <div class="pt-4 border-t border-[#e1ebea] space-y-3">
@@ -508,25 +543,48 @@ function openSettingsModal() {
   document.getElementById('set-tts-rate')?.addEventListener('input', (e) => {
     document.getElementById('tts-val').textContent = `${e.target.value}x`;
   });
-  document.getElementById('save-settings-btn')?.addEventListener('click', () => {
+  document.getElementById('toggle-key-vis')?.addEventListener('click', () => {
+    const inp = document.getElementById('set-api-key');
+    if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+  });
+  document.getElementById('clear-api-key')?.addEventListener('click', () => {
+    store.updateSettings({ geminiApiKey: '' });
+    updateTutorBadge();
+    showToast('Đã xoá Gemini API Key.');
+    openSettingsModal();
+  });
+  const saveOnly = () => {
     store.updateSettings({
       geminiApiKey: document.getElementById('set-api-key').value.trim(),
       geminiModel: document.getElementById('set-model').value,
       ttsRate: Number(document.getElementById('set-tts-rate').value)
     });
     updateTutorBadge();
-    showToast('Đã lưu cài đặt Gemini thành công!', 'success');
+  };
+  document.getElementById('save-settings-btn')?.addEventListener('click', () => {
+    saveOnly();
+    showToast('Đã lưu cài đặt thành công!', 'success');
+    openSettingsModal();
   });
-  document.getElementById('test-gemini-btn')?.addEventListener('click', async () => {
-    store.updateSettings({
-      geminiApiKey: document.getElementById('set-api-key').value.trim(),
-      geminiModel: document.getElementById('set-model').value
-    });
-    showToast('Đang kiểm tra kết nối Gemini...');
+  document.getElementById('save-and-test-btn')?.addEventListener('click', async () => {
+    saveOnly();
+    const box = document.getElementById('gemini-test-status');
+    if (box) {
+      box.className = 'p-2.5 rounded-xl text-xs font-semibold badge-amber';
+      box.textContent = 'Đang kiểm tra kết nối Gemini...';
+    }
     try {
       const msg = await testGeminiConnection();
-      showToast(`✓ ${msg}`, 'success');
+      if (box) {
+        box.className = 'p-2.5 rounded-xl text-xs font-semibold badge-sage';
+        box.textContent = `✓ ${msg}`;
+      }
+      showToast('✓ Kết nối Gemini AI thành công!', 'success');
     } catch (err) {
+      if (box) {
+        box.className = 'p-2.5 rounded-xl text-xs font-semibold badge-rose';
+        box.textContent = `✗ ${err.message}`;
+      }
       showToast(err.message, 'error');
     }
   });
@@ -630,6 +688,29 @@ function initGlobalEvents() {
     if (selectedKr) openLookupPopup(selectedKr);
   });
 
+  // Collapsible Top Header & Mobile Bottom Taskbar (prevents covering lecture content)
+  const appHeader = document.getElementById('app-header');
+  const expandHeaderBtn = document.getElementById('btn-expand-header');
+  document.getElementById('btn-collapse-header')?.addEventListener('click', () => {
+    appHeader?.classList.add('hidden');
+    expandHeaderBtn?.classList.remove('hidden');
+    expandHeaderBtn?.classList.add('flex');
+  });
+  expandHeaderBtn?.addEventListener('click', () => {
+    appHeader?.classList.remove('hidden');
+    expandHeaderBtn?.classList.add('hidden');
+    expandHeaderBtn?.classList.remove('flex');
+  });
+
+  const mobileWrap = document.getElementById('mobile-nav-wrap');
+  document.getElementById('btn-toggle-mobile-nav')?.addEventListener('click', () => {
+    const collapsed = mobileWrap?.classList.toggle('taskbar-collapsed');
+    const icon = document.getElementById('mobile-nav-toggle-icon');
+    const label = document.getElementById('mobile-nav-toggle-label');
+    if (icon) icon.textContent = collapsed ? '⌃' : '⌄';
+    if (label) label.textContent = collapsed ? 'Mở thanh chọn' : 'Gạt xuống';
+  });
+
   // Modal close handlers
   document.getElementById('dict-close').addEventListener('click', () => document.getElementById('dict-modal').classList.add('hidden'));
   document.getElementById('dict-modal').addEventListener('click', (e) => {
@@ -650,6 +731,27 @@ function initGlobalEvents() {
   document.getElementById('tutor-drawer').addEventListener('click', (e) => {
     if (e.target.id === 'tutor-drawer') e.target.classList.add('hidden');
   });
+  document.getElementById('tutor-open-settings')?.addEventListener('click', () => {
+    document.getElementById('tutor-drawer').classList.add('hidden');
+    openSettingsModal();
+  });
+  document.getElementById('tutor-clear-chat')?.addEventListener('click', () => {
+    tutorHistory = [
+      { role: 'ai', text: 'Đã làm mới cuộc trò chuyện! Bạn muốn hỏi sâu về ngữ pháp, phát âm hay câu tiếng Hàn nào?' }
+    ];
+    renderTutorMessages();
+  });
+  document.querySelectorAll('[data-tutor-chip]').forEach((chip) =>
+    chip.addEventListener('click', () => {
+      const promptText = chip.dataset.tutorChip;
+      if (promptText.endsWith(':')) {
+        const inp = document.getElementById('tutor-input');
+        if (inp) { inp.value = promptText + ' '; inp.focus(); }
+      } else {
+        handleTutorSubmit(promptText);
+      }
+    })
+  );
 
   document.getElementById('btn-open-srs-side').addEventListener('click', openSRSModal);
   document.getElementById('btn-open-srs-top').addEventListener('click', openSRSModal);

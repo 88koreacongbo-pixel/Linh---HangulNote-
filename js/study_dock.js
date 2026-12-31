@@ -103,20 +103,34 @@ export function initStudyDock({ navigate, showToast }) {
   toastRef = showToast;
 
   if (!document.getElementById('global-study-fab')) {
+    let fabCollapsed = false;
     const fab = document.createElement('div');
     fab.id = 'global-study-fab';
-    fab.className = 'fixed bottom-20 lg:bottom-5 right-4 z-40 flex items-center gap-2';
+    fab.className = 'fixed bottom-20 lg:bottom-5 right-3 z-40 flex items-center gap-1.5 transition-all';
     fab.innerHTML = `
-      <button id="fab-study-dock" class="hn-btn-primary px-3.5 py-2.5 text-xs shadow-lg flex items-center gap-1.5 cursor-pointer" title="Mở Video YouTube + Vở ghi bài (dùng song song khi học)">
-        <span>📺</span><span class="hidden sm:inline">Video & Vở ghi</span>
-      </button>
-      <button id="fab-kr-kb" class="hn-btn-soft px-3.5 py-2.5 text-xs shadow-lg flex items-center gap-1.5 cursor-pointer border border-[#fcb7c7]" title="Mở bàn phím tiếng Hàn Online ở mọi màn hình">
-        <span>⌨️</span><span class="hidden sm:inline">Phím Hàn</span>
-      </button>
+      <div id="fab-actions-group" class="flex items-center gap-1.5">
+        <button id="fab-study-dock" class="hn-btn-primary px-3 py-2 text-xs shadow-md flex items-center gap-1.5 cursor-pointer" title="Mở Video YouTube + Vở ghi bài">
+          <span>📺</span><span class="hidden sm:inline">Video & Vở</span>
+        </button>
+        <button id="fab-kr-kb" class="hn-btn-soft px-3 py-2 text-xs shadow-md flex items-center gap-1.5 cursor-pointer" title="Mở bàn phím tiếng Hàn Online">
+          <span>⌨️</span><span class="hidden sm:inline">Phím Hàn</span>
+        </button>
+      </div>
+      <button id="fab-collapse-toggle" class="bg-white/95 border border-[#e1ebea] text-[#607377] hover:text-[#15535e] w-8 h-8 rounded-full shadow-md flex items-center justify-center text-xs font-bold cursor-pointer" title="Thu gọn thanh nổi để không che bài giảng">⌄</button>
     `;
     document.body.appendChild(fab);
     document.getElementById('fab-study-dock').addEventListener('click', () => toggleStudyDock());
     document.getElementById('fab-kr-kb').addEventListener('click', () => toggleKoreanKeyboard());
+    document.getElementById('fab-collapse-toggle').addEventListener('click', () => {
+      fabCollapsed = !fabCollapsed;
+      const grp = document.getElementById('fab-actions-group');
+      const btn = document.getElementById('fab-collapse-toggle');
+      if (grp) grp.classList.toggle('hidden', fabCollapsed);
+      if (btn) {
+        btn.textContent = fabCollapsed ? '⌃' : '⌄';
+        btn.title = fabCollapsed ? 'Mở lại nút Video & Phím Hàn' : 'Thu gọn thanh nổi để không che bài giảng';
+      }
+    });
   }
 
   if (!document.getElementById('study-companion-panel')) {

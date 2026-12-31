@@ -24,20 +24,58 @@ const GRAMMAR_PATTERNS = [
   { regex: /(하고\s|와\s|과\s)/, name: 'N + 하고 / 와·과', meaning: 'Và / Cùng với' }
 ];
 
-// Grade spoken Korean against target (works for single sentence OR entire passage)
-export function evaluateReadingSpeech(targetText, spokenText) {
+// Order-aware syllable alignment + word-level pronunciation error diagnostics + audio playback support
+export function evaluateReadingSpeech(targetText, spokenText, audioUrl = null) {
   const ph = analyzePhonetics(targetText);
   const targetChars = Array.from(targetText).filter(isHangulSyllable);
   const spokenChars = Array.from(spokenText || '').filter(isHangulSyllable);
-  const spokenSet = new Set(spokenChars);
+  const phoneticChars = Array.from(ph.phonetic || '').filter(isHangulSyllable);
 
+  // Sequential window alignment (prevents false positives from distant repeated syllables)
   let hits = 0;
-  const missed = [];
+  let sCursor = 0;
   const syllables = targetChars.map((ch, idx) => {
-    const match = spokenChars[idx] === ch || spokenSet.has(ch);
-    if (match) hits += 1;
-    else missed.push(ch);
-    return { char: ch, match };
+    const phCh = phoneticChars[idx] || ch;
+    let matchedAt = -1;
+    const maxLook = Math.min(spokenChars.length, sCursor + 5);
+    for (let j = sCursor; j < maxLook; j++) {
+      if (spokenChars[j] === ch || spokenChars[j] === phCh) {
+        matchedAt = j;
+        break;
+      }
+    }
+    if (matchedAt >= 0) {
+      hits += 1;
+      sCursor = matchedAt + 1;
+      return { char: ch, phoneticChar: phCh, match: true };
+    }
+    return { char: ch, phoneticChar: phCh, match: false };
+  });
+
+  // Word-level pronunciation mistake breakdown
+  const targetWords = (targetText || '').split(/\s+/).filter((w) => /[\uAC00-\uD7A3]/.test(w));
+  const spokenWords = (spokenText || '').split(/\s+/).filter((w) => /[\uAC00-\uD7A3]/.test(w));
+  const spokenJoined = spokenChars.join('');
+  const wrongWords = [];
+
+  targetWords.forEach((rawWord, wi) => {
+    const cleanWord = rawWord.replace(/[^가-힣]/g, '');
+    if (!cleanWord) return;
+    const wPh = analyzePhonetics(cleanWord);
+    const cleanPh = wPh.phonetic.replace(/[^가-힣]/g, '');
+    const exactHit = spokenJoined.includes(cleanWord) || (cleanPh && spokenJoined.includes(cleanPh));
+    if (!exactHit) {
+      const approx = spokenWords[wi] || '';
+      const ruleNote = wPh.rulesApplied.length
+        ? `Cần áp dụng ${wPh.rulesApplied.map((r) => r.name).join(', ')} → đọc là [${wPh.phonetic}]`
+        : `Đọc rõ từng âm tiết: [${wPh.phonetic}]`;
+      wrongWords.push({
+        word: cleanWord,
+        phonetic: wPh.phonetic,
+        spokenApprox: approx,
+        tip: ruleNote
+      });
+    }
   });
 
   const score = targetChars.length ? Math.round((hits / targetChars.length) * 100) : 0;
@@ -48,19 +86,86 @@ export function evaluateReadingSpeech(targetText, spokenText) {
 
   const phoneticTip = ph.rulesApplied.length
     ? `Chú ý ${ph.rulesApplied.length} chỗ biến âm/nối âm: ${ph.rulesApplied.map((r) => `${r.name} (${r.examples[0] || ''})`).join(' · ')}.`
-    : 'Đoạn này không có biến âm phức tạp — chú ý giữ nhịp đều và đọc rõ nguyên âm.';
+    : 'Đoạn này không có biến âm phức tạp — chú ý giữ nhịp đều và đọc rõ nguyên âm/patchim.';
 
   return {
     score,
-    spoken: spokenText,
+    spoken: spokenText || '',
+    audioUrl: audioUrl || null,
     phonetic: ph.phonetic,
     rulesApplied: ph.rulesApplied,
     pitchContour: ph.pitchContour,
     syllables,
-    missedCount: missed.length,
+    wrongWords,
+    missedCount: syllables.filter((s) => !s.match).length,
     intonationTip,
     phoneticTip
   };
+}
+
+// Render complete Speech Evaluation Card (Score + Wrong Word Diagnostics + Audio Playback + Pitch Contour)
+export function renderSpeechEvalCardHTML(analysis, { compact = false } = {}) {
+  if (!analysis) return '';
+  const scoreBadge = analysis.score >= 85 ? 'badge-sage' : analysis.score >= 65 ? 'badge-amber' : 'badge-rose';
+  const verdict = analysis.score >= 85 ? 'Xuất sắc! Phát âm rất chuẩn' : analysis.score >= 65 ? 'Khá tốt — sửa vài âm nữa là chuẩn' : 'Cần luyện thêm các âm tô đỏ bên dưới';
+
+  return `
+    <div class="p-3.5 rounded-2xl bg-white border border-[#e1ebea] space-y-3 text-xs shadow-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="space-y-0.5">
+          <div class="text-[11px] font-semibold text-[#607377]">Máy nghe được bạn đọc:</div>
+          <div class="kr text-sm font-bold text-[#172b30]">"${analysis.spoken || '(Chưa nhận diện được chữ — nghe lại bản thu bên dưới)'}"</div>
+        </div>
+        <div class="text-right">
+          <span class="px-2.5 py-1 rounded-full font-extrabold text-xs ${scoreBadge}">Điểm: ${analysis.score}/100</span>
+          <div class="text-[10px] text-[#607377] mt-0.5">${verdict}</div>
+        </div>
+      </div>
+
+      ${analysis.audioUrl ? `
+        <div class="p-2.5 rounded-xl bg-[#f9fbfb] border border-[#e1ebea] flex flex-wrap items-center gap-2">
+          <span class="font-bold text-[#15535e] shrink-0">🎧 Nghe lại giọng bạn:</span>
+          <audio controls src="${analysis.audioUrl}" class="h-8 flex-1 min-w-[200px]"></audio>
+        </div>
+      ` : ''}
+
+      <div class="space-y-1">
+        <div class="text-[11px] font-semibold text-[#607377]">Đối chiếu từng âm tiết (Xanh = Đúng · Đỏ = Đọc lệch/thiếu):</div>
+        <div class="flex flex-wrap gap-1">
+          ${analysis.syllables.slice(0, compact ? 45 : 90).map((s) => `
+            <span class="px-1.5 py-0.5 rounded-md kr font-bold ${s.match ? 'badge-sage' : 'badge-rose'}" title="${s.match ? 'Đọc đúng' : `Cần đọc là [${s.phoneticChar}]`}">${s.char}</span>
+          `).join('')}
+        </div>
+      </div>
+
+      ${analysis.wrongWords?.length ? `
+        <div class="p-3 rounded-xl bg-[#fdebf0]/70 border border-[#fcb7c7] space-y-2">
+          <div class="font-extrabold text-[#9e2c51]">🔍 Chỉ ra lỗi sai phát âm (${analysis.wrongWords.length} từ cần sửa):</div>
+          <div class="space-y-1.5">
+            ${analysis.wrongWords.slice(0, 6).map((w) => `
+              <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-white border border-[#f0d7df]">
+                <div class="space-y-0.5">
+                  <div>
+                    <span class="kr font-extrabold text-[#a83d5d]">${w.word}</span>
+                    <span class="kr text-[#15535e] font-bold ml-1">→ [${w.phonetic}]</span>
+                    ${w.spokenApprox ? `<span class="text-[11px] text-[#607377] ml-1">(bạn đọc gần giống: <span class="kr">"${w.spokenApprox}"</span>)</span>` : ''}
+                  </div>
+                  <div class="text-[11px] text-[#607377]">${w.tip}</div>
+                </div>
+                <button data-speak-word="${w.word}" class="hn-btn-soft px-2.5 py-1 text-[11px] cursor-pointer shrink-0">🔊 Nghe chuẩn</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : `
+        <div class="p-2.5 rounded-xl bg-[#f7ffe0] border border-[#dce8b0] text-[#4c6b22] font-bold">
+          ✓ Không phát hiện từ nào bị đọc sai hoặc bỏ sót!
+        </div>
+      `}
+
+      ${!compact ? renderIntonationAndPhoneticsHTML(analysis) : ''}
+    </div>
+  `;
 }
 
 // Render compact Pitch Contour SVG + Phonetic Analysis

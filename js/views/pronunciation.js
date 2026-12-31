@@ -1,13 +1,16 @@
 // View 4: Phát âm & Biến âm (Live 6-Rule Phonetic Decoder, Pitch Contour, Mic Syllable Grader, Long-Sentence Voice -> Translate)
 
-import { analyzePhonetics, PHONETIC_RULES, isHangulSyllable } from '../phonetics.js';
+import { analyzePhonetics, PHONETIC_RULES } from '../phonetics.js';
 import { speakKorean, startKoreanRecognition, translateKoreanSentence } from '../ai.js';
+import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 import { store } from '../store.js';
 
 let inputSentence = '한국어 발음이 정말 좋아요. 같이 학교 식당에 갈까요?';
 let isRecordingPractice = false;
+let practiceMicHandle = null;
 let practiceResult = null;
 let isRecordingLong = false;
+let longMicHandle = null;
 let longVoiceResult = null;
 
 const SAMPLE_SENTENCES = [
@@ -74,54 +77,44 @@ export function renderPronunciation(container, ctx) {
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- Practice Speaking & Syllable Check -->
         <div class="hn-card p-5 space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <div>
               <div class="text-xs font-bold text-[#15535e] uppercase">Tự phát âm & Chấm từng âm tiết</div>
-              <h3 class="font-bold text-sm text-[#172b30] mt-0.5">Đọc to câu ở trên để kiểm tra độ chuẩn xác</h3>
+              <h3 class="font-bold text-sm text-[#172b30] mt-0.5">Đọc to câu ở trên để kiểm tra & nghe lại giọng</h3>
             </div>
-            <button id="btn-mic-practice" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+            <button id="btn-mic-practice" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 ${
               isRecordingPractice ? 'bg-[#b43c32] text-white recording-pulse' : 'hn-btn-primary'
             }">
-              <i data-lucide="mic" class="w-4 h-4"></i> ${isRecordingPractice ? 'Đang nghe...' : 'Bấm để đọc'}
+              <i data-lucide="mic" class="w-4 h-4"></i> ${isRecordingPractice ? '⏹ Dừng & Chấm' : '🎤 Bấm để đọc'}
             </button>
           </div>
-          <p class="text-xs text-[#607377]">Hệ thống nhận diện giọng nói tiếng Hàn (<code>ko-KR</code>) sẽ so khớp từng âm tiết và chỉ ra chỗ cần sửa (dùng tốt nhất trên Chrome/Edge).</p>
+          ${isRecordingPractice ? `<div class="p-2.5 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#a83d5d] font-semibold">🎙️ Đang nghe... <span id="pr-live-interim" class="kr text-[#2b1d23]">(Đọc rõ rồi bấm ⏹ Dừng & Chấm)</span></div>` : `<p class="text-xs text-[#607377]">Nhận diện giọng tiếng Hàn (<code>ko-KR</code>), chỉ ra lỗi phát âm từng từ và ghi âm để bạn nghe lại (tốt nhất trên Chrome/Edge).</p>`}
 
-          ${practiceResult ? `
-            <div class="p-3.5 rounded-xl bg-[#f9fbfb] border border-[#e1ebea] space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-[#607377]">Bạn đã đọc:</span>
-                <span class="text-sm font-extrabold ${practiceResult.score >= 80 ? 'text-[#1c6b45]' : 'text-[#b43c32]'}">Độ khớp: ${practiceResult.score}%</span>
-              </div>
-              <div class="kr text-base font-bold text-[#172b30]">${practiceResult.spoken}</div>
-              <div class="flex flex-wrap gap-1 pt-1">
-                ${practiceResult.syllables.map((sy) => `
-                  <span class="px-2 py-0.5 rounded-lg text-sm kr font-bold ${sy.match ? 'badge-sage' : 'badge-rose'}">${sy.char}</span>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
+          ${practiceResult ? renderSpeechEvalCardHTML(practiceResult, { compact: true }) : ''}
         </div>
 
         <!-- Long Sentence Voice -> Translate -->
         <div class="hn-card p-5 space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <div>
               <div class="text-xs font-bold text-[#3a4699] uppercase">Voice nói câu dài → Dịch nghĩa</div>
               <h3 class="font-bold text-sm text-[#172b30] mt-0.5">Nói tự do cả câu tiếng Hàn để nhận diện & dịch</h3>
             </div>
-            <button id="btn-mic-long" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+            <button id="btn-mic-long" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 ${
               isRecordingLong ? 'bg-[#b43c32] text-white recording-pulse' : 'hn-btn-soft'
             }">
-              <i data-lucide="mic" class="w-4 h-4"></i> ${isRecordingLong ? 'Đang thu...' : 'Nói câu dài'}
+              <i data-lucide="mic" class="w-4 h-4"></i> ${isRecordingLong ? '⏹ Dừng & Dịch' : '🎤 Nói câu dài'}
             </button>
           </div>
+
+          ${isRecordingLong ? `<div class="p-2.5 rounded-xl bg-[#eff1fd] border border-[#d5dbf7] text-xs text-[#3a4699] font-semibold">🎙️ Đang nghe câu dài... <span id="pr-long-interim" class="kr text-[#2b1d23]">(Nói xong bấm ⏹ Dừng)</span></div>` : ''}
 
           ${longVoiceResult ? `
             <div class="p-3.5 rounded-xl bg-[#eff1fd]/60 border border-[#d5dbf7] space-y-2">
               <div class="text-xs font-bold text-[#3a4699]">${longVoiceResult.level}</div>
               <div class="kr font-bold text-base text-[#172b30]">${longVoiceResult.kr}</div>
               <div class="kr text-xs text-[#15535e]">[${longVoiceResult.phonetic}]</div>
+              ${longVoiceResult.audioUrl ? `<audio controls src="${longVoiceResult.audioUrl}" class="h-8 w-full"></audio>` : ''}
               <div class="text-sm font-semibold text-[#172b30] pt-1 border-t border-[#d5dbf7]">→ ${longVoiceResult.vi}</div>
               <div class="text-xs text-[#607377]">${longVoiceResult.note}</div>
               <a href="https://papago.naver.com/?sk=ko&tk=vi&st=${encodeURIComponent(longVoiceResult.kr)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-semibold text-[#3a4699] hover:underline">
@@ -160,58 +153,76 @@ export function renderPronunciation(container, ctx) {
       renderPronunciation(container, ctx);
     })
   );
+  container.querySelectorAll('[data-speak-word]').forEach((b) =>
+    b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78))
+  );
   document.getElementById('pr-speak-norm')?.addEventListener('click', () => speakKorean(inputSentence, 0.95));
   document.getElementById('pr-speak-slow')?.addEventListener('click', () => speakKorean(inputSentence, 0.68));
 
   document.getElementById('btn-mic-practice')?.addEventListener('click', () => {
-    if (isRecordingPractice) return;
+    if (isRecordingPractice) {
+      practiceMicHandle?.stop();
+      isRecordingPractice = false;
+      return;
+    }
     isRecordingPractice = true;
     renderPronunciation(container, ctx);
-    startKoreanRecognition({
-      onResult: (spoken) => {
-        const targetChars = Array.from(inputSentence).filter(isHangulSyllable);
-        const spokenChars = Array.from(spoken).filter(isHangulSyllable);
-        const spokenSet = new Set(spokenChars);
-        let hits = 0;
-        const syllables = targetChars.map((ch, idx) => {
-          const match = spokenChars[idx] === ch || spokenSet.has(ch);
-          if (match) hits += 1;
-          return { char: ch, match };
-        });
-        const score = targetChars.length ? Math.round((hits / targetChars.length) * 100) : 0;
-        practiceResult = { spoken, score, syllables };
-        if (score < 75) {
+    let capturedUrl = null;
+    practiceMicHandle = startKoreanRecognition({
+      continuous: true,
+      onInterim: (txt) => {
+        const el = document.getElementById('pr-live-interim');
+        if (el) el.textContent = `"${txt}"`;
+      },
+      onAudioReady: (url) => { capturedUrl = url; },
+      onResult: (spoken, audioUrl) => {
+        practiceResult = evaluateReadingSpeech(inputSentence, spoken, audioUrl || capturedUrl);
+        if (practiceResult.score < 75) {
           store.logError({
             skill: 'Biến âm',
             prompt: `Luyện phát âm: ${inputSentence}`,
             userAnswer: spoken,
             correctAnswer: `[${analysis.phonetic}]`,
-            explanation: `Độ khớp ${score}%. Chú ý các quy tắc biến âm trong câu.`,
+            explanation: `Độ khớp ${practiceResult.score}%. ${practiceResult.phoneticTip}`,
             source: 'Phát âm & Biến âm'
           });
         }
       },
       onError: (msg) => ctx.showToast(msg, 'error'),
-      onEnd: () => {
+      onEnd: (url) => {
+        if (url && !practiceResult) practiceResult = evaluateReadingSpeech(inputSentence, '', url);
         isRecordingPractice = false;
+        practiceMicHandle = null;
         renderPronunciation(container, ctx);
       }
     });
   });
 
   document.getElementById('btn-mic-long')?.addEventListener('click', () => {
-    if (isRecordingLong) return;
+    if (isRecordingLong) {
+      longMicHandle?.stop();
+      isRecordingLong = false;
+      return;
+    }
     isRecordingLong = true;
     renderPronunciation(container, ctx);
-    startKoreanRecognition({
-      onResult: async (spoken) => {
+    let capturedUrl = null;
+    longMicHandle = startKoreanRecognition({
+      continuous: true,
+      onInterim: (txt) => {
+        const el = document.getElementById('pr-long-interim');
+        if (el) el.textContent = `"${txt}"`;
+      },
+      onAudioReady: (url) => { capturedUrl = url; },
+      onResult: async (spoken, audioUrl) => {
         const res = await translateKoreanSentence(spoken);
-        longVoiceResult = { kr: spoken, ...res };
+        longVoiceResult = { kr: spoken, audioUrl: audioUrl || capturedUrl, ...res };
         renderPronunciation(container, ctx);
       },
       onError: (msg) => ctx.showToast(msg, 'error'),
       onEnd: () => {
         isRecordingLong = false;
+        longMicHandle = null;
         renderPronunciation(container, ctx);
       }
     });

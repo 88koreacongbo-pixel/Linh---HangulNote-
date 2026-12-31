@@ -2,8 +2,9 @@
 
 import { store } from '../store.js';
 import { RUNNING_MAN_SCENES } from '../data_extra.js';
-import { analyzePhonetics, makeInteractiveKorean, isHangulSyllable } from '../phonetics.js';
+import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
 import { speakKorean, startKoreanRecognition } from '../ai.js';
+import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 
 let selectedSceneId = null;
 let activeLineIdx = 0;
@@ -13,6 +14,7 @@ let showPh = true;
 let showVi = true;
 let loopLine = false;
 let isShadowingMic = false;
+let shadowMicHandle = null;
 let shadowScore = null;
 let attachedVideoUrl = '';
 let attachedLocalVideo = '';
@@ -28,23 +30,29 @@ export function renderShadowing(container, ctx) {
   const activeYtId = attachedVideoUrl || scene.youtubeId;
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <!-- Left Scene List -->
       <div class="lg:col-span-4 hn-card p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <div class="text-xs font-bold text-[#607377] uppercase">Kho cảnh phim & Vlog</div>
-          <button id="btn-import-srt" class="hn-btn-soft px-2.5 py-1 text-xs cursor-pointer">+ Nhập .SRT / Phim</button>
+          <div>
+            <div class="text-xs font-bold text-[#607377] uppercase">Kho video Shadowing có sẵn</div>
+            <div class="text-[11px] text-[#607377]">Bấm chọn cảnh để phát video ngay trong app</div>
+          </div>
+          <button id="btn-import-srt" class="hn-btn-soft px-2.5 py-1 text-xs cursor-pointer">+ Nhập .SRT</button>
         </div>
-        <div class="space-y-2">
+        <div class="space-y-2 max-h-[65vh] overflow-y-auto pr-1">
           ${scenes.map((s) => `
             <button data-scene-id="${s.id}" class="w-full text-left p-3 rounded-xl border cursor-pointer transition ${
-              s.id === scene.id ? 'bg-[#e7f2f3] border-[#15535e]' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
+              s.id === scene.id ? 'bg-[#e7f2f3] border-[#15535e] shadow-xs' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
             }">
-              <div class="flex items-center gap-2">
-                <span class="text-xl">${s.backdrop || '🎬'}</span>
-                <div class="min-w-0">
-                  <div class="font-bold text-xs sm:text-sm text-[#172b30] truncate">${s.title}</div>
-                  <div class="text-[11px] text-[#607377]">${s.source} · ${s.level}</div>
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl shrink-0">${s.backdrop || '🎬'}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-xs sm:text-sm text-[#172b30] line-clamp-2">${s.title}</div>
+                  <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#607377]">
+                    <span class="truncate">${s.source}</span>
+                    ${s.youtubeId ? `<span class="px-1.5 py-0.2 rounded bg-[#f7ffe0] text-[#4c6b22] font-bold text-[10px] shrink-0">▶ Có video</span>` : ''}
+                  </div>
                 </div>
               </div>
             </button>
@@ -53,46 +61,35 @@ export function renderShadowing(container, ctx) {
       </div>
 
       <!-- Right Shadowing Stage -->
-      <div class="lg:col-span-8 space-y-4">
-        <!-- Quick Attach YouTube / Running Man / Local MP4 Video Bar -->
-        <div class="hn-card p-3.5 flex flex-wrap items-center gap-2 bg-[#f9fbfb]">
-          <input id="sh-attach-yt" type="text" placeholder="Dán link YouTube phim / Running Man để phát video ngay tại đây..." class="flex-1 min-w-[200px] px-3 py-1.5 text-xs border border-[#e1ebea] rounded-xl bg-white" />
-          <button id="sh-apply-yt" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">▶ Gắn YouTube</button>
-          <label class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">
-            📁 Video MP4 máy
-            <input id="sh-local-mp4" type="file" accept="video/*" class="hidden" />
-          </label>
-          <a href="${scene.youtubeSearchUrl || 'https://www.youtube.com/@SBSRunningMan/videos'}" target="_blank" rel="noopener" class="hn-btn-soft px-3 py-1.5 text-xs">🏃‍♂️ Kênh Running Man</a>
-        </div>
-
+      <div id="shadowing-workspace" class="lg:col-span-8 space-y-4 scroll-mt-20">
         <div class="hn-card overflow-hidden">
-          <!-- Video / Visual Stage -->
+          <!-- Built-in Video Player Stage -->
           ${attachedLocalVideo ? `
             <div class="aspect-video bg-black">
               <video id="sh-html5-video" src="${attachedLocalVideo}" controls class="w-full h-full"></video>
             </div>
           ` : activeYtId ? `
             <div class="aspect-video bg-black">
-              <iframe class="w-full h-full" src="https://www.youtube.com/embed/${activeYtId}" title="${scene.title}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+              <iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${activeYtId}?rel=0" title="${scene.title}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
             </div>
           ` : ''}
 
           <div class="bg-gradient-to-br from-[#15535e] to-[#0f3f48] text-white p-5 space-y-2.5">
-            <div class="flex items-center justify-between text-xs opacity-85">
-              <span>${scene.source}</span>
+            <div class="flex items-center justify-between text-xs opacity-90">
+              <span>${scene.source} · ${scene.level}</span>
               <span>Câu ${activeLineIdx + 1} / ${scene.lines.length}</span>
             </div>
             <div class="py-2 text-center space-y-1.5">
               ${showKr ? `<div class="text-lg sm:text-2xl font-extrabold kr leading-snug">${makeInteractiveKorean(line.kr)}</div>` : '<div class="text-sm italic opacity-60">Đã ẩn phụ đề tiếng Hàn</div>'}
               ${showPh ? `<div class="text-sm kr text-[#a9dfe4] font-medium">[${linePh.phonetic}]</div>` : ''}
-              ${showVi ? `<div class="text-sm text-white/85">${line.vi}</div>` : '<div class="text-xs italic opacity-60">Đã ẩn phụ đề tiếng Việt</div>'}
+              ${showVi ? `<div class="text-sm text-white/90">${line.vi}</div>` : '<div class="text-xs italic opacity-60">Đã ẩn phụ đề tiếng Việt</div>'}
             </div>
           </div>
 
           <!-- Controls Bar -->
           <div class="p-4 bg-white space-y-3 border-t border-[#e1ebea]">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <button id="sh-prev" class="hn-btn-outline px-2.5 py-1.5 text-xs cursor-pointer">← Câu trước</button>
                 <button id="sh-play" class="hn-btn-primary px-3.5 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer">
                   <i data-lucide="play" class="w-3.5 h-3.5"></i> Nghe mẫu (${speed}x)
@@ -104,13 +101,15 @@ export function renderShadowing(container, ctx) {
               <button id="sh-mic" class="px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
                 isShadowingMic ? 'bg-[#b43c32] text-white recording-pulse' : 'hn-btn-soft'
               }">
-                <i data-lucide="mic" class="w-3.5 h-3.5"></i> ${isShadowingMic ? 'Đang thu shadowing...' : 'Ghi âm Shadowing'}
+                <i data-lucide="mic" class="w-3.5 h-3.5"></i> ${isShadowingMic ? '⏹ Dừng & Chấm' : '🎤 Ghi âm Shadowing'}
               </button>
             </div>
 
+            ${isShadowingMic ? `<div class="p-2.5 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#a83d5d] font-semibold">🎙️ Đang nghe bạn nhại lại câu ${activeLineIdx + 1}... <span id="sh-live-interim" class="kr text-[#2b1d23]">(Nói xong bấm ⏹ Dừng & Chấm)</span></div>` : ''}
+
             <!-- Speed & Subtitle Toggles -->
             <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#e1ebea] text-xs">
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-[#607377] font-semibold">Tốc độ:</span>
                 ${[0.5, 0.75, 0.9, 1.0, 1.25, 1.5].map((sp) => `
                   <button data-sh-speed="${sp}" class="px-2 py-1 rounded-lg font-semibold cursor-pointer ${
@@ -119,22 +118,27 @@ export function renderShadowing(container, ctx) {
                 `).join('')}
               </div>
 
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2.5">
                 <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="tog-kr" ${showKr ? 'checked' : ''} class="accent-[#15535e]" /> Hàn</label>
                 <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="tog-ph" ${showPh ? 'checked' : ''} class="accent-[#15535e]" /> Biến âm</label>
                 <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="tog-vi" ${showVi ? 'checked' : ''} class="accent-[#15535e]" /> Việt</label>
               </div>
             </div>
 
-            ${shadowScore ? `
-              <div class="p-3 rounded-xl bg-[#edf7f1] border border-[#c7e6d4] text-xs flex items-center justify-between gap-2">
-                <div>
-                  <span class="font-bold text-[#1c6b45]">Kết quả Shadowing: ${shadowScore.score}%</span>
-                  <div class="kr text-[#172b30] mt-0.5">Bạn đọc: "${shadowScore.spoken}"</div>
-                </div>
-                <span class="font-bold text-[#1c6b45]">${shadowScore.score >= 80 ? '🔥 Rất khớp nhịp!' : '💪 Thử lại 0.75x nhé'}</span>
+            ${shadowScore ? renderSpeechEvalCardHTML(shadowScore, { compact: true }) : ''}
+
+            <!-- Optional Custom Video / MP4 Attach (Collapsible so it stays clean) -->
+            <details class="rounded-xl border border-[#e1ebea] bg-[#f9fbfb] text-xs">
+              <summary class="px-3 py-2 font-semibold text-[#607377] cursor-pointer select-none">🔗 Muốn đổi sang video YouTube khác hoặc chọn file MP4 từ máy?</summary>
+              <div class="p-3 pt-2 border-t border-[#e1ebea] flex flex-wrap items-center gap-2">
+                <input id="sh-attach-yt" type="text" placeholder="Dán link YouTube khác (tuỳ chọn)..." class="flex-1 min-w-[180px] px-3 py-1.5 text-xs border border-[#e1ebea] rounded-xl bg-white" />
+                <button id="sh-apply-yt" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">▶ Đổi video</button>
+                <label class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">
+                  📁 Chọn MP4 máy
+                  <input id="sh-local-mp4" type="file" accept="video/*" class="hidden" />
+                </label>
               </div>
-            ` : ''}
+            </details>
           </div>
         </div>
 
@@ -144,7 +148,7 @@ export function renderShadowing(container, ctx) {
             <div class="text-xs font-bold text-[#607377] uppercase">Kịch bản song ngữ (Chạm từ bất kỳ để tra & lưu SRS)</div>
             ${scene.cultureNote ? `<span class="text-[11px] badge-amber px-2 py-0.5 rounded-full">💡 Ghi chú văn hoá</span>` : ''}
           </div>
-          ${scene.cultureNote ? `<div class="text-xs text-[#8c6209] bg-[#fdf7e6] border border-[#f0dfa8] p-2.5 rounded-xl">${scene.cultureNote}</div>` : ''}
+          ${scene.cultureNote ? `<div class="text-xs text-[#5b6d1f] bg-[#f7ffe0]/80 border border-[#dce8b0] p-2.5 rounded-xl">${scene.cultureNote}</div>` : ''}
           <div class="space-y-1.5">
             ${scene.lines.map((l, idx) => {
               const p = analyzePhonetics(l.kr);
@@ -201,7 +205,7 @@ export function renderShadowing(container, ctx) {
     if (!id) return ctx.showToast('Không nhận diện được Video ID YouTube.', 'error');
     attachedLocalVideo = '';
     attachedVideoUrl = id;
-    ctx.showToast('Đã gắn video YouTube vào khung Shadowing!', 'success');
+    ctx.showToast('Đã đổi video YouTube vào khung Shadowing!', 'success');
     renderShadowing(container, ctx);
   });
 
@@ -216,11 +220,14 @@ export function renderShadowing(container, ctx) {
 
   container.querySelectorAll('[data-scene-id]').forEach((b) =>
     b.addEventListener('click', () => {
+      if (shadowMicHandle) { shadowMicHandle.stop(); shadowMicHandle = null; isShadowingMic = false; }
       selectedSceneId = b.dataset.sceneId;
       activeLineIdx = 0;
       shadowScore = null;
       attachedVideoUrl = '';
+      attachedLocalVideo = '';
       renderShadowing(container, ctx);
+      ctx.scrollToWorkspace?.('shadowing-workspace');
     })
   );
   container.querySelectorAll('[data-pick-line]').forEach((el) =>
@@ -238,6 +245,9 @@ export function renderShadowing(container, ctx) {
       activeLineIdx = idx;
       speakKorean(scene.lines[idx].kr, speed);
     })
+  );
+  container.querySelectorAll('[data-speak-word]').forEach((b) =>
+    b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78))
   );
   document.getElementById('sh-play')?.addEventListener('click', playCurrent);
   document.getElementById('sh-prev')?.addEventListener('click', () => {
@@ -265,19 +275,29 @@ export function renderShadowing(container, ctx) {
   document.getElementById('tog-vi')?.addEventListener('change', (e) => { showVi = e.target.checked; renderShadowing(container, ctx); });
 
   document.getElementById('sh-mic')?.addEventListener('click', () => {
-    if (isShadowingMic) return;
+    if (isShadowingMic) {
+      shadowMicHandle?.stop();
+      isShadowingMic = false;
+      return;
+    }
     isShadowingMic = true;
     renderShadowing(container, ctx);
-    startKoreanRecognition({
-      onResult: (spoken) => {
-        const target = Array.from(line.kr).filter(isHangulSyllable);
-        const got = new Set(Array.from(spoken).filter(isHangulSyllable));
-        const hits = target.filter((c) => got.has(c)).length;
-        shadowScore = { spoken, score: target.length ? Math.round((hits / target.length) * 100) : 0 };
+    let capturedUrl = null;
+    shadowMicHandle = startKoreanRecognition({
+      continuous: true,
+      onInterim: (txt) => {
+        const el = document.getElementById('sh-live-interim');
+        if (el) el.textContent = `"${txt}"`;
+      },
+      onAudioReady: (url) => { capturedUrl = url; },
+      onResult: (spoken, audioUrl) => {
+        shadowScore = evaluateReadingSpeech(line.kr, spoken, audioUrl || capturedUrl);
       },
       onError: (msg) => ctx.showToast(msg, 'error'),
-      onEnd: () => {
+      onEnd: (url) => {
+        if (url && !shadowScore) shadowScore = evaluateReadingSpeech(line.kr, '', url);
         isShadowingMic = false;
+        shadowMicHandle = null;
         renderShadowing(container, ctx);
       }
     });

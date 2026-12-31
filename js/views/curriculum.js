@@ -7,7 +7,8 @@ import { store } from '../store.js';
 import { HANGUL_STARTER, KCULTURE_BITES, GRAMMAR_LIST } from '../data.js';
 import { TEXTBOOK_SLIDES, VOCAB_IMAGES } from '../data_extra.js';
 import { FULL_TEXTBOOK_LESSONS } from '../textbook_full.js';
-import { speakKorean, startKoreanRecognition } from '../ai.js';
+import { speakKorean, startKoreanRecognition, gradeWritingAI } from '../ai.js';
+import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 import { PHONETIC_RULES, analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
 
 let activeTab = '1';
@@ -21,12 +22,18 @@ let sentenceTyped = {};
 let listeningAnswers = {};
 let readingAnswers = {};
 let showReadingVi = false;
+let s5WritingText = '';
+let s5WritingEval = null;
+let s5WritingLoading = false;
 let workbookTyped = {};
 let wbMcqAnswers = {};
 let wbDialogueTyped = {};
 let wbTranslateTyped = {};
 let workbookChecked = false;
 let speakingFeedback = '';
+let s3MicActive = false;
+let s3MicHandle = null;
+let s3SpeechEval = null;
 
 function getFullTextbookLesson(lesson) {
   if (FULL_TEXTBOOK_LESSONS[lesson.id]) {
@@ -192,7 +199,11 @@ export function renderCurriculum(container, ctx) {
   document.getElementById('cur-go-errors')?.addEventListener('click', () => ctx.navigate('notes'));
   document.getElementById('next-culture-btn')?.addEventListener('click', () => { cultureIdx += 1; renderCurriculum(container, ctx); });
   container.querySelectorAll('[data-book-tab]').forEach((b) =>
-    b.addEventListener('click', () => { activeTab = b.dataset.bookTab; renderCurriculum(container, ctx); })
+    b.addEventListener('click', () => {
+      activeTab = b.dataset.bookTab;
+      renderCurriculum(container, ctx);
+      ctx.scrollToWorkspace?.('curriculum-content');
+    })
   );
 
   const modal = document.getElementById('import-lesson-modal');
@@ -393,6 +404,7 @@ function renderS2GrammarCopy(el, data, container, ctx) {
 }
 
 function renderS3Speaking(el, data, container, ctx) {
+  const fullDlgKr = (data.speakingDialogues?.[0]?.lines || []).map((l) => l.kr).join(' ');
   el.innerHTML = `
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -400,9 +412,12 @@ function renderS3Speaking(el, data, container, ctx) {
           <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">Phần 3 · Luyện nói (말하기)</span>
           <h3 class="font-extrabold text-base text-[#172b30] mt-1">Nghe hội thoại mẫu trong sách & Bấm mic nói theo</h3>
         </div>
-        <button id="s3-mic-btn" class="hn-btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer">🎤 Bấm mic tự nói thử</button>
+        <button id="s3-mic-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${s3MicActive ? 'bg-[#a83d5d] text-white recording-pulse' : 'hn-btn-primary'}">
+          ${s3MicActive ? '⏹ Dừng thu & Chấm' : '🎤 Bấm mic tự nói thử'}
+        </button>
       </div>
-      ${speakingFeedback ? `<div class="p-3 rounded-xl badge-sage text-xs">🎤 Máy nghe được bạn nói: <strong class="kr">${speakingFeedback}</strong></div>` : ''}
+      ${s3MicActive ? `<div class="p-3 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#a83d5d] font-semibold">🎙️ Đang nghe giọng tiếng Hàn... <span id="s3-live-interim" class="kr text-[#2b1d23]">(Đọc câu hội thoại rồi bấm ⏹ Dừng)</span></div>` : ''}
+      ${s3SpeechEval ? renderSpeechEvalCardHTML(s3SpeechEval, { compact: true }) : (speakingFeedback ? `<div class="p-3 rounded-xl badge-sage text-xs">🎤 Máy nghe được bạn nói: <strong class="kr">${speakingFeedback}</strong></div>` : '')}
       ${data.speakingDialogues.map((d, di) => `
         <div class="p-4 rounded-2xl border border-[#e1ebea] bg-[#f9fbfb] space-y-2.5">
           <div class="flex items-center justify-between">
@@ -428,10 +443,34 @@ function renderS3Speaking(el, data, container, ctx) {
     b.addEventListener('click', () => speakKorean(data.speakingDialogues[Number(b.dataset.spAll)].lines.map((x) => x.kr).join(' '), 0.88))
   );
   el.querySelectorAll('[data-sp-line]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.spLine, 0.88)));
+  el.querySelectorAll('[data-speak-word]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78)));
   document.getElementById('s3-mic-btn')?.addEventListener('click', () => {
-    startKoreanRecognition({
-      onResult: (t) => { speakingFeedback = t; renderCurriculum(container, ctx); },
-      onError: (m) => ctx.showToast(m, 'error')
+    if (s3MicActive) {
+      s3MicHandle?.stop();
+      s3MicActive = false;
+      return;
+    }
+    s3MicActive = true;
+    renderCurriculum(container, ctx);
+    let capturedUrl = null;
+    s3MicHandle = startKoreanRecognition({
+      continuous: true,
+      onInterim: (txt) => {
+        const live = document.getElementById('s3-live-interim');
+        if (live) live.textContent = `"${txt}"`;
+      },
+      onAudioReady: (url) => { capturedUrl = url; },
+      onResult: (t, url) => {
+        speakingFeedback = t;
+        s3SpeechEval = evaluateReadingSpeech(fullDlgKr || t, t, url || capturedUrl);
+      },
+      onError: (m) => ctx.showToast(m, 'error'),
+      onEnd: (url) => {
+        if (url && !s3SpeechEval) s3SpeechEval = evaluateReadingSpeech(fullDlgKr, '', url);
+        s3MicActive = false;
+        s3MicHandle = null;
+        renderCurriculum(container, ctx);
+      }
     });
   });
 }
@@ -537,19 +576,75 @@ function renderS5ReadWrite(el, data, container, ctx) {
         }).join('')}
       </div>
 
-      <div class="p-4 rounded-2xl bg-[#fdfbf7] border border-[#e1ebea] space-y-2.5">
+      <!-- Inline Writing Practice & Instant Grader (No redirect needed!) -->
+      <div class="p-4 rounded-2xl bg-[#fdfbf7] border border-[#e1ebea] space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="text-xs font-bold text-[#15535e]">✍️ ${rp.writingTask}</div>
           <button id="s5-open-kb" class="hn-btn-soft px-3 py-1 text-xs cursor-pointer">⌨️ Mở bàn phím tiếng Hàn</button>
         </div>
-        <textarea rows="3" placeholder="Bấm vào đây rồi dùng bàn phím tiếng Hàn Online để tập viết..." class="w-full p-3 text-sm kr border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]"></textarea>
-        <button id="s5-go-writing" class="hn-btn-outline px-3.5 py-1.5 text-xs cursor-pointer">Mở trình chấm viết AI đầy đủ →</button>
+        <textarea id="s5-write-input" rows="4" placeholder="Viết đoạn văn tiếng Hàn của bạn tại đây rồi bấm Chấm bài ngay bên dưới..." class="w-full p-3 text-sm kr border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]">${s5WritingText}</textarea>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="s5-grade-writing" class="hn-btn-primary px-4 py-2 text-xs cursor-pointer ${s5WritingLoading ? 'opacity-60' : ''}">
+            ${s5WritingLoading ? 'Đang chấm bài viết...' : '✓ Chấm bài viết ngay tại đây'}
+          </button>
+          <span class="text-[11px] text-[#607377]">Chấm trực tiếp khoảng trắng (띄어쓰기), tiểu từ & đuôi câu ngay trong bài học.</span>
+        </div>
+
+        ${s5WritingEval ? `
+          <div class="p-4 rounded-xl bg-white border border-[#e1ebea] space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <div class="font-extrabold text-sm text-[#15535e]">Điểm bài viết: ${s5WritingEval.score} / 100</div>
+              <span class="px-2.5 py-0.5 rounded-full font-bold badge-teal">${s5WritingEval.error_category || 'Đã chấm'}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-lg bg-[#f9fbfb] border border-[#e1ebea]">
+                <div class="font-bold text-[#172b30]">📏 Khoảng trắng (띄어쓰기)</div>
+                <div class="text-[#607377] mt-0.5">${s5WritingEval.spacing_notes}</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[#f9fbfb] border border-[#e1ebea]">
+                <div class="font-bold text-[#172b30]">🎯 Nhất quán đuôi câu</div>
+                <div class="text-[#607377] mt-0.5">${s5WritingEval.ending_consistency}</div>
+              </div>
+            </div>
+            ${s5WritingEval.grammar_fixes?.length ? `
+              <div class="space-y-1.5">
+                ${s5WritingEval.grammar_fixes.map((f) => `
+                  <div class="p-2.5 rounded-lg badge-rose">
+                    <strong>${f.issue}</strong> → ${f.fix}
+                    <div class="opacity-85 mt-0.5">${f.reason}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div class="p-2.5 rounded-lg badge-sage font-bold">✓ Bài viết đúng quy tắc cơ bản, khoảng trắng và đuôi câu tốt!</div>`}
+            ${s5WritingEval.natural_version && s5WritingEval.natural_version !== s5WritingText.trim() ? `
+              <div class="p-3 rounded-lg bg-[#edf7f1] border border-[#c7e6d4]">
+                <div class="font-bold text-[#1c6b45] uppercase text-[10px]">Gợi ý viết tự nhiên hơn</div>
+                <div class="kr text-sm text-[#172b30] mt-0.5">${s5WritingEval.natural_version}</div>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
       </div>
     </div>
   `;
   document.getElementById('s5-toggle-vi')?.addEventListener('click', () => { showReadingVi = !showReadingVi; renderCurriculum(container, ctx); });
   document.getElementById('s5-read-audio')?.addEventListener('click', () => speakKorean(rp.kr, 0.88));
   document.getElementById('s5-open-kb')?.addEventListener('click', () => ctx.toggleKoreanKeyboard(true));
+  document.getElementById('s5-write-input')?.addEventListener('input', (e) => { s5WritingText = e.target.value; });
+  document.getElementById('s5-grade-writing')?.addEventListener('click', async () => {
+    if (s5WritingText.trim().length < 5) return ctx.showToast('Hãy viết ít nhất 1 câu tiếng Hàn trước khi chấm nhé.', 'error');
+    s5WritingLoading = true;
+    renderCurriculum(container, ctx);
+    s5WritingEval = await gradeWritingAI({
+      title: data.lessonTitle,
+      level: data.bookRef,
+      guide: rp.writingTask,
+      keywords: (data.vocab || []).slice(0, 4).map((v) => v.kr),
+      sampleAnswer: rp.kr
+    }, s5WritingText);
+    s5WritingLoading = false;
+    renderCurriculum(container, ctx);
+  });
   el.querySelectorAll('[data-r-ans]').forEach((b) =>
     b.addEventListener('click', () => {
       const [i, oi] = b.dataset.rAns.split(':').map(Number);
@@ -557,7 +652,6 @@ function renderS5ReadWrite(el, data, container, ctx) {
       renderCurriculum(container, ctx);
     })
   );
-  document.getElementById('s5-go-writing')?.addEventListener('click', () => ctx.navigate('writing'));
 }
 
 function renderS6Workbook(el, lesson, data, container, ctx) {

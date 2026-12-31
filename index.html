@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="./styles/app.css?v=20" />
+  <link rel="stylesheet" href="./styles/app.css?v=21" />
 </head>
 <body class="min-h-screen flex flex-col lg:flex-row">
   <!-- Desktop Sidebar -->
@@ -44,8 +44,13 @@
 
   <!-- Main Column -->
   <div class="flex-1 lg:pl-64 flex flex-col min-h-screen">
-    <!-- Top Header -->
-    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#e1ebea] px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+    <!-- Floating Restore Topbar Pill (visible when header is collapsed) -->
+    <button id="btn-expand-header" class="hidden fixed top-2 right-3 z-40 px-3 py-1.5 rounded-full bg-white/95 border border-[#e1ebea] shadow-md text-xs font-bold text-[#15535e] flex items-center gap-1 cursor-pointer hover:bg-[#fdebf0]" title="Hiện lại thanh công cụ">
+      <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i> Hiện thanh công cụ
+    </button>
+
+    <!-- Collapsible Top Header -->
+    <header id="app-header" class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#e1ebea] px-4 lg:px-6 py-2.5 flex items-center justify-between gap-3 transition-all duration-200">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="lg:hidden w-8 h-8 rounded-lg bg-[#15535e] text-white flex items-center justify-center font-bold kr shrink-0">한</div>
         <div class="min-w-0">
@@ -54,7 +59,7 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <div id="streak-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl badge-amber text-xs font-semibold">
           <span>🔥</span><span id="streak-val">5</span><span>ngày</span>
         </div>
@@ -68,7 +73,7 @@
           <span id="srs-count-top" class="font-bold">0</span>
         </button>
 
-        <button id="btn-toggle-kb" class="hn-btn-soft px-2.5 py-1.5 text-xs flex items-center gap-1 cursor-pointer" title="Mở bàn phím tiếng Hàn Online (có chữ Hàn + âm tiếng Việt)">
+        <button id="btn-toggle-kb" class="hn-btn-soft px-2.5 py-1.5 text-xs flex items-center gap-1 cursor-pointer" title="Mở bàn phím tiếng Hàn Online">
           <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
           <span class="hidden md:inline">Bàn phím Hàn</span>
         </button>
@@ -83,8 +88,12 @@
           <span class="hidden sm:inline">Gia sư AI</span>
         </button>
 
-        <button id="btn-open-settings" class="hn-btn-outline p-2 cursor-pointer" title="Cài đặt AI & Sao lưu JSON">
+        <button id="btn-open-settings" class="hn-btn-outline p-2 cursor-pointer" title="Cài đặt Gemini AI & Sao lưu JSON">
           <i data-lucide="settings" class="w-4 h-4 text-[#172b30]"></i>
+        </button>
+
+        <button id="btn-collapse-header" class="hn-btn-outline p-2 cursor-pointer" title="Thu gọn thanh công cụ để không che nội dung bài giảng">
+          <i data-lucide="chevron-up" class="w-4 h-4 text-[#607377]"></i>
         </button>
       </div>
     </header>
@@ -93,8 +102,15 @@
     <main id="app-main" class="flex-1 p-4 lg:p-6 max-w-6xl w-full mx-auto main-scroll-pad"></main>
   </div>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#e1ebea] mobile-nav px-1 pt-1.5 flex items-center justify-around"></nav>
+  <!-- Collapsible Mobile Bottom Navigation Wrapper -->
+  <div id="mobile-nav-wrap" class="lg:hidden fixed bottom-0 inset-x-0 z-30 transition-transform duration-200">
+    <div class="flex justify-center">
+      <button id="btn-toggle-mobile-nav" class="px-4 py-0.5 rounded-t-xl bg-white border border-b-0 border-[#e1ebea] shadow-xs text-[10px] font-bold text-[#607377] flex items-center gap-1 cursor-pointer" title="Gạt xuống / kéo lên thanh điều hướng">
+        <span id="mobile-nav-toggle-icon">⌄</span> <span id="mobile-nav-toggle-label">Gạt xuống</span>
+      </button>
+    </div>
+    <nav id="mobile-nav" class="bg-white border-t border-[#e1ebea] mobile-nav px-1 pt-1.5 flex items-center justify-around"></nav>
+  </div>
 
   <!-- Floating Highlight Action Button -->
   <button id="floating-lookup-btn" class="hidden fixed z-50 hn-btn-primary px-3 py-1.5 text-xs shadow-lg flex items-center gap-1.5 cursor-pointer">
@@ -118,18 +134,28 @@
   <!-- Global AI Tutor Drawer -->
   <div id="tutor-drawer" class="hidden fixed inset-0 z-50 bg-black/35 flex justify-end">
     <div class="bg-white w-full max-w-md h-full shadow-2xl border-l border-[#e1ebea] flex flex-col">
-      <div class="px-5 py-4 border-b border-[#e1ebea] flex items-center justify-between bg-[#f4f7f7]">
+      <div class="px-5 py-3.5 border-b border-[#e1ebea] flex items-center justify-between bg-[#f9fbfb]">
         <div>
           <div class="font-bold text-[#172b30] flex items-center gap-2">
             <i data-lucide="sparkles" class="w-4 h-4 text-[#15535e]"></i> Gia sư AI HangulNote
           </div>
           <div id="tutor-status-badge" class="text-[11px] text-[#607377] mt-0.5">Sẵn sàng hỗ trợ</div>
         </div>
-        <button id="tutor-close" class="p-1.5 rounded-lg hover:bg-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <div class="flex items-center gap-1">
+          <button id="tutor-open-settings" class="hn-btn-soft px-2.5 py-1 text-[11px] cursor-pointer" title="Gắn / Đổi Gemini API Key">⚙️ API Key</button>
+          <button id="tutor-clear-chat" class="hn-btn-outline px-2 py-1 text-[11px] cursor-pointer" title="Tạo cuộc trò chuyện mới">Mới</button>
+          <button id="tutor-close" class="p-1.5 rounded-lg hover:bg-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+      <div id="tutor-quick-prompts" class="px-3 py-2 border-b border-[#e1ebea] bg-white flex gap-1.5 overflow-x-auto text-[11px] shrink-0">
+        <button data-tutor-chip="Phân tích ngữ pháp và sắc thái tự nhiên của câu tiếng Hàn này giúp mình:" class="px-2.5 py-1 rounded-full bg-[#f4f7f7] hover:bg-[#e7f2f3] text-[#172b30] font-semibold shrink-0 cursor-pointer">Phân tích ngữ pháp</button>
+        <button data-tutor-chip="So sánh sự khác nhau thực tế giữa 은/는 và 이/가 kèm 5 ví dụ đời sống" class="px-2.5 py-1 rounded-full bg-[#f4f7f7] hover:bg-[#e7f2f3] text-[#172b30] font-semibold shrink-0 cursor-pointer">So sánh 은/는 & 이/가</button>
+        <button data-tutor-chip="Giải thích quy tắc biến âm và nối âm hay sai nhất cho người Việt" class="px-2.5 py-1 rounded-full bg-[#f4f7f7] hover:bg-[#e7f2f3] text-[#172b30] font-semibold shrink-0 cursor-pointer">Biến âm hay sai</button>
+        <button data-tutor-chip="Cho mình 5 câu giao tiếp tự nhiên người Hàn hay dùng hằng ngày kèm phiên âm biến âm" class="px-2.5 py-1 rounded-full bg-[#f4f7f7] hover:bg-[#e7f2f3] text-[#172b30] font-semibold shrink-0 cursor-pointer">5 câu giao tiếp thật</button>
       </div>
       <div id="tutor-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f9fbfb]"></div>
       <form id="tutor-form" class="p-3 border-t border-[#e1ebea] bg-white flex gap-2">
-        <input id="tutor-input" type="text" placeholder="Hỏi ngữ pháp, biến âm, hoặc dán câu tiếng Hàn..." class="flex-1 px-3 py-2 text-sm border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e]" />
+        <input id="tutor-input" type="text" placeholder="Hỏi sâu ngữ pháp, sắc thái, biến âm, hoặc dán câu tiếng Hàn..." class="flex-1 px-3 py-2 text-sm border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e]" />
         <button type="submit" class="hn-btn-primary px-3.5 py-2 text-sm cursor-pointer">Gửi</button>
       </form>
     </div>
@@ -170,6 +196,6 @@
       if ('caches' in window) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
     }
   </script>
-  <script type="module" src="./js/app.js?v=20"></script>
+  <script type="module" src="./js/app.js?v=21"></script>
 </body>
 </html>

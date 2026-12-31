@@ -160,11 +160,11 @@ export const READING_PASSAGES = [
 export const RUNNING_MAN_SCENES = [
   {
     id: 'scene-rm-1',
-    title: 'Running Man (런닝맨) — Màn phản bội & Đoán món ăn kinh điển',
+    title: 'Running Man (런닝맨) — Màn tiểu phẩm hài & Phản ứng cực nhanh',
     source: 'SBS Running Man · Variety Show',
     level: 'Sơ - Trung cấp (Giao tiếp thật)',
-    youtubeId: '',
-    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=런닝맨+레전드+웃긴+장면+자막',
+    youtubeId: 'R9GwdlJTv0c',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=R9GwdlJTv0c',
     backdrop: '🏃‍♂️',
     cultureNote: 'Trong Running Man, các thành viên dùng rất nhiều câu cảm thán đời thực như "대박!" (Đỉnh quá!), "진짜요?" (Thật á?), "말도 안 돼!" (Vô lý / Không thể tin được!).',
     lines: [
@@ -176,17 +176,81 @@ export const RUNNING_MAN_SCENES = [
   },
   {
     id: 'scene-rm-2',
-    title: 'Running Man (런닝맨) — Thử thách gọi món & Nói nhanh tiếng Hàn',
-    source: 'SBS Running Man · Nhiệm vụ ẩm thực',
+    title: 'Running Man (런닝맨) — Nhiệm vụ mua cà phê & Xé bảng tên',
+    source: 'SBS Running Man · Clip kinh điển',
     level: 'Sơ cấp (Nghe phản xạ)',
-    youtubeId: '',
-    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=런닝맨+먹방+미션+자막',
-    backdrop: '🍲',
-    cultureNote: 'Cấu trúc "-(으)ㄹ 줄 알았어요" (Cứ tưởng là...) và "너무 맛있어 보여요" (Trông ngon quá đi) xuất hiện cực kỳ dày đặc trong show giải trí Hàn.',
+    youtubeId: 'RHGuuMCKZpo',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=RHGuuMCKZpo',
+    backdrop: '☕',
+    cultureNote: 'Chú ý cách người Hàn nói nhanh "빨리 와요!" (Mau tới đây!), "커피 한 잔만 있으면 좋겠어요" (Có một ly cà phê thì tốt biết mấy).',
     lines: [
-      { start: 0, end: 4, kr: '와, 이 김치찌개 진짜 맛있어 보여요!', vi: 'Oa, nồi canh kim chi này trông ngon thật sự luôn!' },
-      { start: 4, end: 8, kr: '시간이 없으니까 빨리 먹고 출발합시다!', vi: 'Vì không có thời gian nên chúng ta ăn nhanh rồi xuất phát thôi!' },
-      { start: 8, end: 12, kr: '우리 팀이 무조건 일등 할 수 있어요. 파이팅!', vi: 'Đội chúng ta chắc chắn có thể giành hạng nhất. Cố lên!' }
+      { start: 0, end: 4, kr: '빨리 와요! 지금 시간이 없어요!', vi: 'Mau tới đây! Bây giờ không còn thời gian đâu!' },
+      { start: 4, end: 8, kr: '커피 한 잔만 있으면 좋겠어요.', vi: 'Giá mà có một ly cà phê thì tốt biết mấy.' },
+      { start: 8, end: 12, kr: '일단 사진 찍고 같이 출발합시다!', vi: 'Trước mắt chụp ảnh rồi cùng xuất phát thôi!' }
+    ]
+  },
+  {
+    id: 'scene-ttmik-cafe',
+    title: 'Hội thoại thực tế tại Quán ăn & Quán cà phê Hàn Quốc',
+    source: 'Talk To Me In Korean · Native Vlog',
+    level: 'Sơ cấp 1–2 (Giao tiếp đời sống)',
+    youtubeId: '5n7HFxyE4ZI',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=5n7HFxyE4ZI',
+    backdrop: '🍲',
+    cultureNote: 'Khi gọi món ở Hàn Quốc, dùng "여기요!" (Ơi / Cho gọi món!) và kết thúc bằng "~주세요" (Cho tôi...).',
+    lines: [
+      { start: 0, end: 4, kr: '저기요, 아이스 아메리카노 두 잔 주세요.', vi: 'Cho tôi gọi hai ly Americano đá ạ.' },
+      { start: 4, end: 8, kr: '여기서 드시고 가세요, 아니면 가져가세요?', vi: 'Bạn dùng tại quán hay mang đi ạ?' },
+      { start: 8, end: 12, kr: '여기서 마실게요. 카드로 계산할게요.', vi: 'Tôi uống tại quán ạ. Tôi thanh toán bằng thẻ.' },
+      { start: 12, end: 16, kr: '영수증 필요하세요? — 아니요, 괜찮아요.', vi: 'Bạn có cần hoá đơn không? — Không ạ, không cần đâu.' }
+    ]
+  },
+  {
+    id: 'scene-ttmik-vlog',
+    title: 'Vlog Seoul: Đi Taxi, Cửa hàng tiện lợi & Quán cà phê',
+    source: 'Talk To Me In Korean · Real Vlog',
+    level: 'Sơ cấp 1B–2 (Du lịch & Sinh hoạt)',
+    youtubeId: '_7fhtMzAfOM',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=_7fhtMzAfOM',
+    backdrop: '🚕',
+    cultureNote: 'Trong taxi ở Hàn, mẫu câu vàng là "[Địa điểm]으로 가 주세요" (Làm ơn chở tôi đến...) và "여기서 세워 주세요" (Cho tôi xuống ở đây).',
+    lines: [
+      { start: 0, end: 4, kr: '안녕하세요, 서울역으로 가 주세요.', vi: 'Xin chào, làm ơn chở tôi đến ga Seoul ạ.' },
+      { start: 4, end: 8, kr: '앞에 사거리에서 오른쪽으로 돌아 주세요.', vi: 'Đến ngã tư phía trước bác rẽ phải giúp cháu nhé.' },
+      { start: 8, end: 12, kr: '편의점에서 물하고 삼각김밥을 샀어요.', vi: 'Tôi đã mua nước và cơm nắm tam giác ở cửa hàng tiện lợi.' },
+      { start: 12, end: 16, kr: '봉투는 필요 없어요. 감사합니다!', vi: 'Tôi không cần túi nilon đâu ạ. Cảm ơn!' }
+    ]
+  },
+  {
+    id: 'scene-kdrama-20',
+    title: 'K-Drama & Phim Hàn: 20 câu nói cửa miệng hay gặp nhất',
+    source: 'K-Drama Scenes · Luyện ngữ điệu phim',
+    level: 'Sơ - Trung cấp (Phim ảnh)',
+    youtubeId: 'NRwh9w5S2_c',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=NRwh9w5S2_c',
+    backdrop: '🎬',
+    cultureNote: 'Câu "그럴 수도 있지" (Cũng có thể thế mà / Chuyện thường thôi) và "왠지 그럴 줄 알았어" (Chẳng hiểu sao tôi cứ đoán là sẽ thế) xuất hiện cực nhiều trong phim Hàn!',
+    lines: [
+      { start: 0, end: 4, kr: '어쩐지 오늘은 이상하게 전화기가 조용해요.', vi: 'Hèn gì hôm nay điện thoại yên ắng một cách kỳ lạ.' },
+      { start: 4, end: 8, kr: '왠지 그럴 줄 알았어요.', vi: 'Không hiểu sao tôi cứ đoán trước là sẽ như vậy rồi.' },
+      { start: 8, end: 12, kr: '충분히 그럴 수도 있겠네요.', vi: 'Hoàn toàn có thể xảy ra như vậy đấy chứ.' },
+      { start: 12, end: 16, kr: '와, 오랜만이에요! 그동안 잘 지냈어요?', vi: 'Oa, lâu rồi không gặp! Dạo này bạn sống tốt chứ?' }
+    ]
+  },
+  {
+    id: 'scene-cafe-beg',
+    title: 'Shadowing cho người mới: Hội thoại Quán cà phê tốc độ chậm',
+    source: 'Korean Shadowing · Beginner Friendly',
+    level: 'Sơ cấp 1 (A1–A2 · Tốc độ dễ nghe)',
+    youtubeId: '70xrjnXJmng',
+    youtubeSearchUrl: 'https://www.youtube.com/watch?v=70xrjnXJmng',
+    backdrop: '🎧',
+    cultureNote: 'Video thiết kế chuyên cho Shadowing: nghe từng câu chậm rãi rồi lặp lại ngay để luyện phản xạ miệng.',
+    lines: [
+      { start: 0, end: 4, kr: '어서 오세요! 무엇을 도와드릴까요?', vi: 'Xin chào quý khách! Tôi có thể giúp gì cho bạn ạ?' },
+      { start: 4, end: 8, kr: '따뜻한 카페라떼 한 잔 주세요.', vi: 'Cho tôi một ly Cafe Latte nóng ạ.' },
+      { start: 8, end: 12, kr: '케이크도 하나 같이 주문할게요.', vi: 'Tôi gọi thêm một chiếc bánh ngọt luôn ạ.' },
+      { start: 12, end: 16, kr: '잠시만 기다려 주세요. 금방 준비해 드릴게요.', vi: 'Vui lòng đợi một chút ạ. Tôi sẽ chuẩn bị ngay cho bạn.' }
     ]
   }
 ];

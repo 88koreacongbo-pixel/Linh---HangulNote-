@@ -557,13 +557,13 @@ Trả về JSON:
   };
 }
 
-// 6. Writing Evaluator
+// 6. Writing Evaluator (Instant built-in Korean grader + optional Gemini deep grading)
 export async function gradeWritingAI(promptObj, text) {
   if (hasGeminiKey()) {
     try {
-      return await callGemini(
-        `Chấm bài viết đoạn văn tiếng Hàn theo đề: "${promptObj.title}" (${promptObj.level}).
-Yêu cầu: ${promptObj.guide}
+      const res = await callGemini(
+        `Chấm bài viết đoạn văn tiếng Hàn theo đề: "${promptObj.title}" (${promptObj.level || 'Sơ-Trung cấp'}).
+Yêu cầu: ${promptObj.guide || 'Viết đoạn văn tiếng Hàn đúng ngữ pháp, tự nhiên.'}
 Bài viết của học viên:
 "${text}"
 
@@ -579,61 +579,158 @@ Trả về JSON:
         'Bạn là giáo viên chấm viết TOPIK chuyên nghiệp cho người Việt.',
         true
       );
+      return { ...res, source: 'gemini' };
     } catch (e) {
       console.warn('Gemini writing fallback:', e);
     }
   }
 
-  const sentences = text.split(/[.!?。\n]+/).map((s) => s.trim()).filter(Boolean);
-  const hasFormal = sentences.some((s) => /(습니다|ㅂ니다)$/.test(s));
-  const hasPolite = sentences.some((s) => /(아요|어요|해요|예요|이에요|요)$/.test(s));
+  const trimmed = (text || '').trim();
+  const hangulChars = (trimmed.match(/[\uAC00-\uD7A3]/g) || []).length;
+  const sentences = trimmed.split(/[.!?。\n]+/).map((s) => s.trim()).filter(Boolean);
+  const hasFormal = sentences.some((s) => /(습니다|ㅂ니다|습니까|ㅂ니까)$/.test(s));
+  const hasPolite = sentences.some((s) => /(아요|어요|해요|예요|이에요|요|세요)$/.test(s));
   const hasPlain = sentences.some((s) => /(는다|ㄴ다|다)$/.test(s) && !/(습니다|ㅂ니다)$/.test(s));
+  const hasEndingAtAll = hasFormal || hasPolite || hasPlain;
 
   const mixedEndings = [hasFormal, hasPolite, hasPlain].filter(Boolean).length > 1;
-  const longNoSpace = text.split(/\s+/).filter((tok) => tok.length >= 9);
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  const longNoSpace = tokens.filter((tok) => tok.length >= 9);
+  const detachedParticles = tokens.filter((tok) => /^(은|는|이|가|을|를|에|에서|도|만|부터|까지)$/.test(tok));
+
+  const keywords = Array.isArray(promptObj?.keywords) ? promptObj.keywords : [];
+  const usedKeywords = keywords.filter((kw) => {
+    const stem = kw.replace(/다$/, '');
+    return trimmed.includes(kw) || (stem.length >= 2 && trimmed.includes(stem));
+  });
+  const missingKeywords = keywords.filter((kw) => !usedKeywords.includes(kw));
 
   const fixes = [];
+  if (hangulChars < 5) {
+    fixes.push({
+      issue: 'Bài viết còn ít chữ tiếng Hàn (Hangul)',
+      fix: 'Hãy viết bằng chữ Hangul (bật ⌨️ Phím Hàn nếu cần)',
+      reason: 'Cần tối thiểu 1–2 câu tiếng Hàn hoàn chỉnh để chấm ngữ pháp và khoảng trắng.'
+    });
+  }
+  if (!hasEndingAtAll && hangulChars >= 5) {
+    fixes.push({
+      issue: 'Thiếu đuôi kết thúc câu chuẩn (-아/어요 hoặc -습니다)',
+      fix: 'Kết thúc câu bằng -아요/어요 (lịch sự) hoặc -습니다/ㅂ니다 (trang trọng)',
+      reason: 'Trong tiếng Hàn, động từ/tính từ đứng cuối câu cần chia đuôi hoàn chỉnh.'
+    });
+  }
   if (mixedEndings) {
     fixes.push({
       issue: 'Lẫn lộn đuôi câu (-습니다 và -아/어요 hoặc -는다/다)',
       fix: 'Chọn thống nhất 1 phong cách duy nhất cho toàn bộ đoạn văn',
-      reason: 'Trong bài viết tiếng Hàn (đặc biệt TOPIK II), cần nhất quán 1 dạng đuôi câu từ đầu đến cuối.'
+      reason: 'Trong bài viết tiếng Hàn (đặc biệt TOPIK), cần nhất quán 1 dạng đuôi câu từ đầu đến cuối.'
+    });
+  }
+  if (detachedParticles.length > 0) {
+    fixes.push({
+      issue: `Tiểu từ bị viết tách khỏi danh từ: "${detachedParticles.join(', ')}"`,
+      fix: 'Viết dính tiểu từ ngay sau danh từ (VD: "저는", "학교에", "밥을")',
+      reason: 'Quy tắc 띄어쓰기: tiểu từ (조사) luôn viết LIỀN với danh từ đứng trước, không có dấu cách.'
     });
   }
   if (longNoSpace.length > 0) {
     fixes.push({
       issue: `Cụm viết liền quá dài: "${longNoSpace[0]}"`,
-      fix: 'Kiểm tra lại khoảng trắng (띄어쓰기) giữa danh từ + tiểu từ và động từ',
+      fix: 'Tách khoảng trắng giữa chủ ngữ, tân ngữ và động từ',
       reason: 'Tiểu từ viết dính vào danh từ, nhưng giữa các từ độc lập phải có dấu cách.'
     });
   }
+  if (keywords.length > 0 && usedKeywords.length === 0) {
+    fixes.push({
+      issue: `Chưa dùng từ khoá gợi ý của đề (${keywords.slice(0, 3).join(', ')})`,
+      fix: `Thử lồng ghép thêm: ${missingKeywords.slice(0, 3).join(', ')}`,
+      reason: 'Dùng đúng từ vựng mục tiêu giúp bài viết bám sát chủ đề và ghi nhớ sâu hơn.'
+    });
+  }
 
-  const score = Math.max(55, 92 - fixes.length * 12);
+  let score = 92;
+  score -= fixes.length * 11;
+  if (sentences.length >= 2 && hangulChars >= 20) score += 4;
+  if (usedKeywords.length >= 2) score += 4;
+  score = Math.max(35, Math.min(98, score));
+
+  const spacingParts = [];
+  if (detachedParticles.length) spacingParts.push(`Phát hiện tiểu từ viết rời (${detachedParticles.join(', ')}) — cần viết dính sau danh từ.`);
+  if (longNoSpace.length) spacingParts.push(`Có ${longNoSpace.length} cụm dài dễ bị dính chữ (${longNoSpace.join(', ')}).`);
+
   return {
-    source: 'offline',
+    source: 'builtin',
     score,
-    spacing_notes: longNoSpace.length
-      ? `Phát hiện ${longNoSpace.length} cụm dài có khả năng dính chữ (${longNoSpace.join(', ')}).`
-      : 'Khoảng trắng (띄어쓰기) nhìn chung khá thoáng và hợp lý.',
-    ending_consistency: mixedEndings
-      ? 'Đang bị trộn lẫn các đuôi câu khác nhau (-습니다 / -아/어요 / -다). Cần đồng bộ lại.'
-      : 'Đuôi câu nhất quán tốt xuyên suốt đoạn văn.',
+    used_keywords: usedKeywords,
+    spacing_notes: spacingParts.length
+      ? spacingParts.join(' ')
+      : 'Khoảng trắng (띄어쓰기) nhìn chung thoáng, rõ ràng và đúng quy tắc tiểu từ.',
+    ending_consistency: !hasEndingAtAll
+      ? 'Chưa thấy đuôi kết thúc câu chuẩn (-아/어요 hoặc -습니다).'
+      : mixedEndings
+        ? 'Đang bị trộn lẫn các đuôi câu khác nhau (-습니다 / -아/어요 / -다). Cần đồng bộ lại.'
+        : `Đuôi câu nhất quán tốt (${hasFormal ? 'trang trọng -습니다' : hasPolite ? 'lịch sự -아/어요' : 'văn viết -다'}) xuyên suốt ${sentences.length} câu.`,
     grammar_fixes: fixes,
-    natural_version: promptObj.sampleAnswer || text,
-    error_category: mixedEndings ? 'Độ lịch sự' : longNoSpace.length ? '띄어쓰기' : 'Ngữ pháp'
+    natural_version: promptObj?.sampleAnswer || trimmed,
+    error_category: detachedParticles.length || longNoSpace.length ? '띄어쓰기' : mixedEndings ? 'Độ lịch sự' : fixes.length ? 'Ngữ pháp' : 'Đạt chuẩn'
   };
 }
 
-// 7. Global AI Tutor Chat
-export async function askTutorAI(question, contextHint = '') {
+// 7. Global AI Tutor Chat (Supports full multi-turn conversation for deep follow-up questions)
+export async function askTutorAI(question, contextHint = '', history = []) {
   if (hasGeminiKey()) {
     try {
-      return await callGemini(
-        `Ngữ cảnh màn hình hiện tại: ${contextHint || 'Học tiếng Hàn tổng quát'}
-Câu hỏi của học viên: ${question}`,
-        'Bạn là Gia sư AI tiếng Hàn trong ứng dụng HangulNote dành cho người Việt. Trả lời rõ ràng, ngắn gọn, có ví dụ tiếng Hàn kèm [phiên âm biến âm] và giải thích bằng tiếng Việt dễ hiểu.',
-        false
-      );
+      const apiKey = (store.state.settings.geminiApiKey || '').replace(/\s+/g, '');
+      const preferred = store.state.settings.geminiModel || 'gemini-2.5-flash';
+      const modelsToTry = [preferred, ...MODEL_FALLBACK_CHAIN.filter((m) => m !== preferred)];
+      const sysText = `Bạn là Gia sư AI tiếng Hàn chuyên sâu trong ứng dụng HangulNote dành cho người Việt. Ngữ cảnh hiện tại: ${contextHint || 'Học tiếng Hàn tổng quát'}. Trả lời rõ ràng, có cấu trúc, luôn kèm [phiên âm biến âm] khi có ví dụ tiếng Hàn, giải thích sắc thái thực tế như người Hàn bản xứ, và sẵn sàng đào sâu khi học viên hỏi tiếp.`;
+
+      const recentTurns = (history || [])
+        .filter((m) => m.text && m.text !== 'Đang suy nghĩ...')
+        .slice(-10)
+        .map((m) => ({
+          role: m.role === 'user' ? 'user' : 'model',
+          parts: [{ text: m.text }]
+        }));
+      if (!recentTurns.length || recentTurns[recentTurns.length - 1].role !== 'user') {
+        recentTurns.push({ role: 'user', parts: [{ text: question }] });
+      }
+
+      let lastErr = null;
+      for (const model of modelsToTry) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sysText }] },
+              contents: recentTurns,
+              generationConfig: { temperature: 0.5 }
+            })
+          });
+          if (res.status === 400 || res.status === 403) {
+            const errText = await res.text();
+            if (errText.toLowerCase().includes('api key') || errText.toLowerCase().includes('api_key_invalid')) {
+              throw new Error('Gemini API Key không hợp lệ hoặc đã hết hạn. Bấm ⚙️ Cài đặt để kiểm tra lại Key.');
+            }
+            lastErr = new Error(`Model ${model} lỗi (${res.status})`);
+            continue;
+          }
+          if (!res.ok) {
+            lastErr = new Error(`Gemini lỗi (${res.status})`);
+            continue;
+          }
+          const data = await res.json();
+          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (reply) return reply;
+        } catch (err) {
+          lastErr = err;
+          if (err.message.includes('API Key không hợp lệ')) throw err;
+        }
+      }
+      if (lastErr) throw lastErr;
     } catch (e) {
       return `⚠️ ${e.message}`;
     }
@@ -645,9 +742,9 @@ Câu hỏi của học viên: ${question}`,
   }
   const ph = analyzePhonetics(question);
   if (/[\uAC00-\uD7A3]/.test(question)) {
-    return `Phân tích câu tiếng Hàn bạn gửi:\n• **Biến âm**: [${ph.phonetic}]\n• **Quy tắc**: ${ph.rulesApplied.length ? ph.rulesApplied.map((r) => r.name).join(', ') : 'Đọc bình thường'}\n\n💡 Gắn **Gemini API Key** trong Cài đặt (⚙️) để hỏi sâu hơn nhé!`;
+    return `Phân tích câu tiếng Hàn bạn gửi:\n• **Biến âm**: [${ph.phonetic}]\n• **Quy tắc**: ${ph.rulesApplied.length ? ph.rulesApplied.map((r) => r.name).join(', ') : 'Đọc bình thường'}\n\n💡 Gắn **Gemini API Key** trong Cài đặt (⚙️) để hỏi sâu hơn về ngữ pháp, sắc thái và đặt thêm ví dụ nhé!`;
   }
-  return `Mình đang ở **Chế độ Offline thông minh**. Hãy gắn **Gemini API Key** (miễn phí tại aistudio.google.com) trong Cài đặt (⚙️) để mở khoá Gia sư AI trực tuyến 24/7!`;
+  return `Mình đang ở **Chế độ Offline thông minh**. Bấm nút **"⚙️ Gắn Gemini API Key"** bên trên để mở khoá Gia sư AI hỏi đáp chuyên sâu nhiều lượt nhé!`;
 }
 
 // 8. Long-sentence Korean Voice -> Vietnamese Translation
@@ -678,7 +775,7 @@ Trả về JSON: {"vi":"bản dịch tiếng Việt tự nhiên","level":"Trang 
   };
 }
 
-// 9. Korean TTS & Speech Recognition helpers
+// 9. Korean TTS & Speech Recognition + Audio Recorder helpers
 export function speakKorean(text, rate = null) {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
@@ -691,24 +788,112 @@ export function speakKorean(text, rate = null) {
   window.speechSynthesis.speak(utter);
 }
 
-export function startKoreanRecognition({ onInterim, onResult, onError, onEnd }) {
+// Resilient Korean Speech Recognition + Simultaneous Audio Recording for Playback ("Nghe lại")
+export function startKoreanRecognition({ onInterim, onResult, onAudioReady, onError, onEnd, continuous = true }) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) {
-    onError?.('Trình duyệt này (như Safari iPhone) không hỗ trợ nhận diện giọng nói trực tiếp. Hãy dùng Chrome/Edge hoặc bấm ô nhập giọng nói của bàn phím điện thoại!');
-    onEnd?.();
-    return null;
-  }
 
   let recognition = null;
+  let mediaRecorder = null;
+  let mediaStream = null;
+  let audioChunks = [];
+  let audioUrl = null;
   let stopped = false;
+  let finalized = false;
   let finalTranscript = '';
+  let lastInterim = '';
+
+  const stopRecorder = () => new Promise((resolve) => {
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      resolve(audioUrl);
+      return;
+    }
+    mediaRecorder.onstop = () => {
+      try {
+        if (audioChunks.length) {
+          const mime = mediaRecorder.mimeType || 'audio/webm';
+          const blob = new Blob(audioChunks, { type: mime });
+          audioUrl = URL.createObjectURL(blob);
+          onAudioReady?.(audioUrl);
+        }
+      } catch {}
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      resolve(audioUrl);
+    };
+    try {
+      mediaRecorder.stop();
+    } catch {
+      resolve(audioUrl);
+    }
+  });
+
+  const finishAll = async () => {
+    if (finalized) return;
+    finalized = true;
+    const url = await stopRecorder();
+    const combined = `${finalTranscript} ${lastInterim}`.replace(/\s+/g, ' ').trim();
+    if (combined) {
+      onResult?.(combined, url);
+    }
+    onEnd?.(url);
+  };
+
+  // Start optional MediaRecorder in parallel so user can replay their own voice
+  const startAudioCapture = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return;
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (stopped) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+        return;
+      }
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const supportedType = preferredTypes.find((t) => MediaRecorder.isTypeSupported?.(t));
+      mediaRecorder = supportedType ? new MediaRecorder(mediaStream, { mimeType: supportedType }) : new MediaRecorder(mediaStream);
+      audioChunks = [];
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunks.push(e.data);
+      };
+      mediaRecorder.start(250);
+    } catch (err) {
+      // If user explicitly denied mic permission, notify and stop
+      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        onError?.('Bạn chưa cấp quyền Micro! Bấm biểu tượng ổ khoá cạnh thanh địa chỉ → Cho phép Microphone rồi thử lại.');
+        stopped = true;
+        finishAll();
+      }
+      // Otherwise continue with SpeechRecognition alone
+    }
+  };
+
+  if (!SpeechRecognition) {
+    // Fallback for Safari iOS / unsupported browsers: still record audio for playback and notify cleanly
+    startAudioCapture().then(() => {
+      if (!stopped) {
+        onError?.('Trình duyệt này chưa hỗ trợ nhận diện giọng nói tự động (như Safari). Đang ghi âm để bạn nghe lại — hãy bấm Dừng khi xong hoặc dùng Chrome/Edge để chấm điểm tự động!');
+      }
+    });
+    return {
+      stop: () => {
+        stopped = true;
+        finishAll();
+      }
+    };
+  }
 
   const startRec = () => {
     if (stopped) return;
     try {
       recognition = new SpeechRecognition();
       recognition.lang = 'ko-KR';
-      recognition.continuous = false;
+      recognition.continuous = continuous;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
@@ -716,56 +901,57 @@ export function startKoreanRecognition({ onInterim, onResult, onError, onEnd }) 
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const t = e.results[i][0]?.transcript || '';
-          if (e.results[i].isFinal) finalTranscript += t;
-          else interim += t;
+          if (e.results[i].isFinal) {
+            finalTranscript += (finalTranscript ? ' ' : '') + t.trim();
+          } else {
+            interim += t;
+          }
         }
-        if (interim) onInterim?.(finalTranscript + interim);
+        lastInterim = interim.trim();
+        const preview = `${finalTranscript} ${lastInterim}`.replace(/\s+/g, ' ').trim();
+        if (preview) onInterim?.(preview);
       };
 
       recognition.onerror = (e) => {
+        if (stopped && (e.error === 'aborted' || e.error === 'no-speech')) return;
         const errMap = {
           'not-allowed': 'Chưa cấp quyền Micro! Bấm biểu tượng ổ khoá cạnh thanh địa chỉ → Cho phép Microphone rồi thử lại.',
-          'service-not-allowed': 'Trình duyệt chặn dịch vụ nhận diện giọng nói. Hãy mở bằng Chrome/Edge trên HTTPS hoặc localhost.',
+          'service-not-allowed': 'Trình duyệt chặn nhận diện giọng nói. Hãy mở trang bằng Chrome/Edge trên HTTPS.',
           'no-speech': 'Chưa nghe thấy tiếng Hàn — hãy nói to, rõ và sát micro hơn nhé!',
           'audio-capture': 'Không tìm thấy micro trên thiết bị. Hãy kiểm tra tai nghe/micro của máy.',
-          'network': 'Lỗi mạng khi gửi giọng nói tới bộ nhận diện tiếng Hàn. Kiểm tra kết nối internet nhé!'
+          'network': 'Lỗi kết nối mạng khi gửi giọng nói tiếng Hàn. Kiểm tra Wi-Fi/4G rồi thử lại!'
         };
-        onError?.(errMap[e.error] || `Lỗi micro (${e.error}). Hãy thử lại bằng Chrome/Edge.`);
+        if (e.error !== 'aborted') {
+          onError?.(errMap[e.error] || `Lỗi micro (${e.error}). Hãy thử lại bằng Chrome/Edge.`);
+        }
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+          stopped = true;
+        }
       };
 
       recognition.onend = () => {
-        if (finalTranscript.trim()) {
-          onResult?.(finalTranscript.trim());
-        }
-        onEnd?.();
+        // In continuous mode, Chrome may auto-end after a pause; if user didn't stop and no transcript yet, finish cleanly
+        finishAll();
       };
 
       recognition.start();
     } catch (err) {
       onError?.(`Không thể khởi động micro: ${err.message}`);
-      onEnd?.();
+      finishAll();
     }
   };
 
-  // Request mic permission cleanly first so Chrome/Android shows the native allow prompt
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    navigator.mediaDevices.getUserMedia({ audio: true })
-      .then((stream) => {
-        stream.getTracks().forEach((t) => t.stop());
-        startRec();
-      })
-      .catch(() => {
-        onError?.('Bạn chưa cho phép quyền Micro! Hãy bấm biểu tượng ổ khoá cạnh URL → Cho phép Micro rồi bấm lại.');
-        onEnd?.();
-      });
-  } else {
-    startRec();
-  }
+  // Start SpeechRecognition immediately on user gesture (critical for Chrome/Mobile!), and attach MediaRecorder in parallel
+  startRec();
+  startAudioCapture();
 
   return {
     stop: () => {
       stopped = true;
       try { recognition?.stop(); } catch {}
+      // Safety net in case onend doesn't fire promptly
+      setTimeout(() => finishAll(), 450);
     }
   };
 }
+

@@ -41,7 +41,7 @@ export function renderGrammar(container, ctx) {
       </div>
 
       <!-- Right 4-Card Learning Area -->
-      <div class="lg:col-span-8 hn-card p-5 space-y-5">
+      <div id="grammar-workspace" class="lg:col-span-8 hn-card p-5 space-y-5 scroll-mt-20">
         <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#e1ebea]">
           <div>
             <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full badge-teal">${g.lesson}</span>
@@ -91,12 +91,14 @@ export function renderGrammar(container, ctx) {
       selectedGrammarId = b.dataset.selectGrammar;
       activeStep = 1;
       renderGrammar(container, ctx);
+      ctx.scrollToWorkspace?.('grammar-workspace');
     })
   );
   container.querySelectorAll('[data-gstep]').forEach((b) =>
     b.addEventListener('click', () => {
       activeStep = Number(b.dataset.gstep);
       renderGrammar(container, ctx);
+      ctx.scrollToWorkspace?.('grammar-workspace');
     })
   );
   document.getElementById('g-prev')?.addEventListener('click', () => {

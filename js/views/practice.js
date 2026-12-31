@@ -95,6 +95,7 @@ export function renderPractice(container, ctx) {
     b.addEventListener('click', () => {
       activeTab = b.dataset.ptab;
       renderPractice(container, ctx);
+      ctx.scrollToWorkspace?.('practice-body');
     })
   );
 

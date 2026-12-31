@@ -30,7 +30,7 @@ export function renderWriting(container, ctx) {
       </div>
 
       <!-- Editor & Grading -->
-      <div class="lg:col-span-8 hn-card p-5 space-y-4">
+      <div id="writing-workspace" class="lg:col-span-8 hn-card p-5 space-y-4 scroll-mt-20">
         <div class="space-y-1.5 pb-3 border-b border-[#e1ebea]">
           <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">${prompt.level}</span>
           <h2 class="text-lg font-extrabold text-[#172b30]">${prompt.title}</h2>
@@ -49,7 +49,7 @@ export function renderWriting(container, ctx) {
           <textarea id="wr-editor" rows="6" class="w-full p-3.5 text-sm sm:text-base kr leading-relaxed border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e]" placeholder="Viết đoạn văn tiếng Hàn tại đây...">${draftText}</textarea>
           <div class="flex flex-wrap gap-2">
             <button id="wr-grade-btn" class="hn-btn-primary px-5 py-2.5 text-sm cursor-pointer ${loading ? 'opacity-60' : ''}">
-              ${loading ? 'Đang chấm bài...' : '✨ Chấm 띄어쓰기, Đuôi câu & Viết lại tự nhiên'}
+              ${loading ? 'Đang chấm bài...' : '✓ Chấm bài ngay (띄어쓰기 · Đuôi câu · Sửa lỗi)'}
             </button>
             <button id="wr-fill-sample" class="hn-btn-outline px-3.5 py-2.5 text-xs cursor-pointer">Xem bài mẫu tham khảo</button>
           </div>
@@ -59,7 +59,7 @@ export function renderWriting(container, ctx) {
           <div class="p-4 rounded-2xl border border-[#e1ebea] bg-[#f9fbfb] space-y-3">
             <div class="flex items-center justify-between">
               <div class="font-extrabold text-base text-[#15535e]">Điểm bài viết: ${result.score} / 100</div>
-              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">${result.error_category || 'Nhận xét'}</span>
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">${result.error_category || 'Nhận xét'} ${result.source === 'gemini' ? '· Gemini' : '· Chấm tức thì'}</span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -82,7 +82,7 @@ export function renderWriting(container, ctx) {
                   </div>
                 `).join('')}
               </div>
-            ` : ''}
+            ` : `<div class="p-2.5 rounded-xl badge-sage text-xs font-bold">✓ Bài viết sạch lỗi cơ bản về khoảng trắng và đuôi câu!</div>`}
 
             <div class="p-3.5 rounded-xl bg-[#edf7f1] border border-[#c7e6d4]">
               <div class="text-xs font-bold text-[#1c6b45] uppercase mb-1">Đoạn văn viết lại tự nhiên như người bản xứ</div>
@@ -104,6 +104,7 @@ function elHandlers(container, ctx, prompt) {
       draftText = '';
       result = null;
       renderWriting(container, ctx);
+      ctx.scrollToWorkspace?.('writing-workspace');
     })
   );
   document.getElementById('wr-editor')?.addEventListener('input', (e) => {
@@ -114,7 +115,7 @@ function elHandlers(container, ctx, prompt) {
     renderWriting(container, ctx);
   });
   document.getElementById('wr-grade-btn')?.addEventListener('click', async () => {
-    if (draftText.trim().length < 10) return ctx.showToast('Hãy viết ít nhất 1–2 câu tiếng Hàn nhé.', 'error');
+    if (draftText.trim().length < 6) return ctx.showToast('Hãy viết ít nhất 1 câu tiếng Hàn nhé.', 'error');
     loading = true;
     renderWriting(container, ctx);
     result = await gradeWritingAI(prompt, draftText);
