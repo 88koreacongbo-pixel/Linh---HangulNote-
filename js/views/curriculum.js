@@ -9,10 +9,18 @@ import { TEXTBOOK_SLIDES, VOCAB_IMAGES } from '../data_extra.js';
 import { FULL_TEXTBOOK_LESSONS } from '../textbook_full.js';
 import { SEOUL_LESSON_LIST, SEOUL_FULL_TEXTBOOK } from '../seoul_textbook_full.js';
 import { SEOUL_OFFICIAL_PDFS, SEOUL_WORKBOOK_EXERCISES } from '../seoul_workbook_exercises.js';
+import { EXTRA_LESSON_VOCAB } from '../textbook_vocab_supplement.js';
 import { SEOUL_K1_LECTURES } from '../seoul_k1_lectures.js';
 import { speakKorean, startKoreanRecognition, gradeWritingAI } from '../ai.js';
 import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 import { PHONETIC_RULES, analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
+
+function mergeLessonVocab(baseVocab, lessonId) {
+  const extra = EXTRA_LESSON_VOCAB[lessonId] || [];
+  if (!extra.length) return baseVocab || [];
+  const seen = new Set((baseVocab || []).map((v) => v.kr));
+  return [...(baseVocab || []), ...extra.filter((v) => !seen.has(v.kr))];
+}
 
 let textbookTrack = 'tonghop'; // 'tonghop' | 'seoul'
 let activeTab = '1';
@@ -102,9 +110,11 @@ function getFullTextbookLesson(lesson) {
   if (SEOUL_FULL_TEXTBOOK[lesson.id]) {
     const base = SEOUL_FULL_TEXTBOOK[lesson.id];
     const wbExtra = SEOUL_WORKBOOK_EXERCISES[lesson.id];
-    if (!wbExtra) return base;
+    const mergedVocab = mergeLessonVocab(base.vocab, lesson.id);
+    if (!wbExtra) return { ...base, vocab: mergedVocab };
     return {
       ...base,
+      vocab: mergedVocab,
       unitLabel: wbExtra.unitLabel,
       subLessons: wbExtra.subLessons,
       wbPages: wbExtra.wbPages,
@@ -117,7 +127,8 @@ function getFullTextbookLesson(lesson) {
     };
   }
   if (FULL_TEXTBOOK_LESSONS[lesson.id]) {
-    return FULL_TEXTBOOK_LESSONS[lesson.id];
+    const base = FULL_TEXTBOOK_LESSONS[lesson.id];
+    return { ...base, vocab: mergeLessonVocab(base.vocab, lesson.id) };
   }
   const preset = TEXTBOOK_SLIDES[lesson.id];
   const allVocab = store.state.vocab;

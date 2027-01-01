@@ -4,21 +4,28 @@
 import { store } from '../store.js';
 import { GRAMMAR_LIST, ROLEPLAY_SCENARIOS } from '../data.js';
 import { LESSON_READING_TESTS } from '../data_extra.js';
+import { FULL_TEXTBOOK_LESSONS } from '../textbook_full.js';
+import { SEOUL_LESSON_LIST, SEOUL_FULL_TEXTBOOK } from '../seoul_textbook_full.js';
+import { SEOUL_WORKBOOK_EXERCISES } from '../seoul_workbook_exercises.js';
 import { FULL_TOPIK_EXAMS } from '../topik_full.js';
 import { analyzePhonetics } from '../phonetics.js';
 import { gradeSentenceAI, roleplayReplyAI, evaluateRoleplayAI, generateTopikQuestionAI, speakKorean, startKoreanRecognition } from '../ai.js';
 
 let activeTab = 'lesson_test'; // 'lesson_test' | 'quiz' | 'sentence' | 'roleplay' | 'checkpoint' | 'topik'
 
-// State: Per-Lesson 3-Part Test (Trắc nghiệm + Viết lại câu + Đọc đoạn văn)
-let selectedTestLessonId = 'b1-1';
+// State: Per-Lesson 4-Part Exam (Bám sát Workbook + Slide từng bài)
+let selectedTestLessonId = 'seoul-1a-1';
 let lessonQuiz = null;
 let lessonQuizAnswers = {};
+let lessonFillItems = [];
+let lessonFillAnswers = {};
 let lessonReadPick = null;
 let lessonRewriteText = '';
 let lessonRewriteEval = null;
 let lessonTestSubmitted = false;
 let lessonRewriteLoading = false;
+let lessonMicActive = false;
+let lessonMicHandle = null;
 
 // State: Dynamic Quiz
 let currentQuiz = null;
@@ -108,42 +115,239 @@ export function renderPractice(container, ctx) {
   else renderTopikTab(body, container, ctx);
 }
 
-// ===== 0. PER-LESSON 3-PART TEST (Trắc nghiệm + Tự viết lại câu + Đọc đoạn văn) =====
+// ===== 0. PER-LESSON 4-PART EXAM (Bám sát Workbook & Slide của ĐÚNG từng bài — Tổng hợp + Seoul 1A–1B) =====
+function getAllTestLessons() {
+  return [...store.getAllLessons(), ...SEOUL_LESSON_LIST];
+}
+
+function getLessonExamSource(lesson) {
+  const seoulBase = SEOUL_FULL_TEXTBOOK[lesson.id];
+  const seoulWb = SEOUL_WORKBOOK_EXERCISES[lesson.id];
+  if (seoulBase) {
+    return {
+      ...seoulBase,
+      wbPages: seoulWb?.wbPages || '',
+      wbVocabMCQ: seoulWb?.wbVocabMCQ || seoulBase.wbVocabMCQ || [],
+      workbook: seoulWb?.workbook || seoulBase.workbook || [],
+      wbDialogues: seoulWb?.wbDialogues || seoulBase.wbDialogues || [],
+      wbTranslate: seoulWb?.wbTranslate || seoulBase.wbTranslate || []
+    };
+  }
+  if (FULL_TEXTBOOK_LESSONS[lesson.id]) {
+    return FULL_TEXTBOOK_LESSONS[lesson.id];
+  }
+  return null;
+}
+
+function shuffleArr(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildLessonSpecificTest(lesson) {
+  const src = getLessonExamSource(lesson);
+  const mcqs = [];
+  const fills = [];
+
+  if (src) {
+    // 1. All Workbook Vocab/Grammar MCQs for this EXACT lesson
+    (src.wbVocabMCQ || []).forEach((m) => {
+      mcqs.push({
+        skill: 'Workbook Từ vựng & Ngữ pháp',
+        prompt: m.q,
+        options: m.options,
+        answer: m.answer,
+        explain: m.explain
+      });
+    });
+
+    // 2. Vocab Korean -> Vietnamese & Vietnamese -> Korean from this lesson's vocab
+    const vocabList = src.vocab || [];
+    const allBookVocab = Object.values(lesson.id.startsWith('seoul-') ? SEOUL_FULL_TEXTBOOK : FULL_TEXTBOOK_LESSONS)
+      .flatMap((x) => x.vocab || []);
+    const pickedVocab = shuffleArr(vocabList).slice(0, 5);
+    pickedVocab.forEach((v, idx) => {
+      const distractors = shuffleArr(
+        allBookVocab.filter((o) => o.kr !== v.kr && o.vi !== v.vi)
+      ).slice(0, 3);
+      if (distractors.length < 3) return;
+      if (idx % 2 === 0) {
+        const opts = shuffleArr([v.vi, ...distractors.map((d) => d.vi)]);
+        mcqs.push({
+          skill: 'Từ vựng trong bài',
+          prompt: `Nghĩa tiếng Việt của từ "${v.kr}" [${analyzePhonetics(v.kr).phonetic}] là gì?`,
+          options: opts,
+          answer: opts.indexOf(v.vi),
+          explain: `${v.kr} [${analyzePhonetics(v.kr).phonetic}] = ${v.vi}${v.hanViet ? ` (Hán-Hàn: ${v.hanViet})` : ''}.`
+        });
+      } else {
+        const opts = shuffleArr([v.kr, ...distractors.map((d) => d.kr)]);
+        mcqs.push({
+          skill: 'Từ vựng trong bài',
+          prompt: `Từ tiếng Hàn nào có nghĩa là "${v.vi}"?`,
+          options: opts,
+          answer: opts.indexOf(v.kr),
+          explain: `"${v.vi}" trong tiếng Hàn là ${v.kr}.`
+        });
+      }
+    });
+
+    // 3. Listening exercise from this lesson's slide as MCQ
+    (src.listeningExercises || []).slice(0, 2).forEach((lx) => {
+      mcqs.push({
+        skill: 'Nghe hiểu trong bài',
+        prompt: `🎧 ${lx.q}`,
+        audioKr: lx.audio,
+        options: lx.options,
+        answer: lx.answer,
+        explain: lx.explain || `Audio: "${lx.audio}" (${lx.scriptVi || ''})`
+      });
+    });
+
+    // 4. Part 2 Fill-in-the-blank & Dialogue completion straight from this lesson's Workbook
+    (src.workbook || []).forEach((b) => {
+      fills.push({
+        kind: 'grammar',
+        before: b.before,
+        after: b.after,
+        answer: b.answer,
+        hint: b.hint,
+        explain: b.explain,
+        audioKr: `${b.before}${b.answer}${b.after}`
+      });
+    });
+    (src.wbDialogues || []).forEach((d) => {
+      fills.push({
+        kind: 'dialogue',
+        a: d.a,
+        before: d.bBefore,
+        after: d.bAfter,
+        answer: d.answer,
+        hint: 'Hoàn thành lời thoại B theo ngữ cảnh',
+        explain: d.explain,
+        audioKr: `${d.a.replace(/^A:\s*/, '')} ${d.bBefore}${d.answer}${d.bAfter}`
+      });
+    });
+  }
+
+  // Ensure at least 8 MCQs even for custom/external lessons
+  if (mcqs.length < 8) {
+    const extra = buildFreshQuiz(8 - mcqs.length);
+    extra.forEach((q) => mcqs.push(q));
+  }
+
+  // Part 3 Reading from THIS lesson (never fallback to Lesson 1 unless truly missing!)
+  let reading = LESSON_READING_TESTS[lesson.id];
+  if (src?.readingPassage) {
+    const rp = src.readingPassage;
+    const rq = rp.questions?.[0] || {
+      q: 'Nội dung chính của đoạn văn trên nói về chủ đề nào?',
+      options: [lesson.title, 'Thời tiết mùa đông', 'Đặt vé máy bay', 'Đi khám răng'],
+      answer: 0,
+      explain: `Đoạn văn bám sát chủ đề ${lesson.title}.`
+    };
+    const tr0 = src.wbTranslate?.[0];
+    reading = {
+      passageKr: rp.kr,
+      passageVi: rp.vi,
+      question: rq.q,
+      options: rq.options,
+      answer: rq.answer,
+      explain: rq.explain || 'Xem lại câu tương ứng trong đoạn văn phía trên.',
+      rewritePrompt: tr0
+        ? `Dịch sang tiếng Hàn (chuẩn Workbook): "${tr0.vi}"`
+        : (rp.writingTask || `Viết 1–2 câu tiếng Hàn vận dụng ngữ pháp của ${lesson.title}.`),
+      rewriteSource: tr0
+        ? `Gợi ý từ vựng trong bài: ${(src.vocab || []).slice(0, 5).map((v) => `${v.kr} (${v.vi})`).join(' · ')}`
+        : (src.copySentences?.[0] ? `Câu mẫu tham khảo: ${src.copySentences[0].kr}` : ''),
+      rewriteTargetWord: {
+        korean: tr0?.answer || src.vocab?.[0]?.kr || '',
+        meaning: tr0?.vi || src.vocab?.[0]?.vi || lesson.title,
+        examples: tr0 ? [{ kr: tr0.answer, vi: tr0.vi }] : (src.copySentences || []).slice(0, 1)
+      }
+    };
+  } else if (!reading) {
+    reading = LESSON_READING_TESTS.default;
+  }
+
+  return { mcqs: mcqs.slice(0, 10), fills, reading, wbPages: src?.wbPages || '' };
+}
+
 function renderLessonTestTab(el, container, ctx) {
-  const lessons = store.getAllLessons();
-  const lesson = lessons.find((l) => l.id === selectedTestLessonId) || lessons[0];
+  const tonghopLessons = store.getAllLessons();
+  const allLessons = getAllTestLessons();
+  const lesson = allLessons.find((l) => l.id === selectedTestLessonId) || SEOUL_LESSON_LIST[0] || allLessons[0];
   selectedTestLessonId = lesson.id;
 
-  if (!lessonQuiz) {
-    lessonQuiz = buildFreshQuiz(4);
+  if (!lessonQuiz || lessonQuiz._lessonId !== lesson.id) {
+    const built = buildLessonSpecificTest(lesson);
+    lessonQuiz = built.mcqs;
+    lessonQuiz._lessonId = lesson.id;
+    lessonQuiz._reading = built.reading;
+    lessonQuiz._wbPages = built.wbPages;
+    lessonFillItems = built.fills;
     lessonQuizAnswers = {};
+    lessonFillAnswers = {};
     lessonReadPick = null;
     lessonTestSubmitted = false;
+    lessonRewriteEval = null;
   }
-  const reading = LESSON_READING_TESTS[lesson.id] || LESSON_READING_TESTS.default;
+  const reading = lessonQuiz._reading || LESSON_READING_TESTS[lesson.id] || LESSON_READING_TESTS.default;
+  const totalAutoGradable = lessonQuiz.length + lessonFillItems.length + 1;
+
+  let correctCount = 0;
+  if (lessonTestSubmitted) {
+    lessonQuiz.forEach((q, i) => { if (lessonQuizAnswers[i] === q.answer) correctCount += 1; });
+    lessonFillItems.forEach((f, i) => { if ((lessonFillAnswers[i] || '').trim() === f.answer) correctCount += 1; });
+    if (lessonReadPick === reading.answer) correctCount += 1;
+  }
 
   el.innerHTML = `
     <div class="hn-card p-5 space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e1ebea]">
         <div>
-          <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">Bài test tổng hợp 3 kỹ năng</span>
+          <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">Đề kiểm tra cuối bài · 4 phần (${totalAutoGradable + 1} câu bám sát Slide & Workbook)</span>
           <h2 class="font-extrabold text-base text-[#172b30] mt-1">${lesson.title}</h2>
-          <p class="text-xs text-[#607377]">Gồm: 1. Trắc nghiệm · 2. Đọc đoạn văn · 3. Tự viết lại câu (làm lại nhiều lần & sinh đề mới).</p>
+          <p class="text-xs text-[#607377]">
+            ${lesson.source}${lessonQuiz._wbPages ? ` · ${lessonQuiz._wbPages}` : ''} — Gồm: 1. Trắc nghiệm (${lessonQuiz.length} câu) · 2. Điền Workbook & Hội thoại (${lessonFillItems.length} câu) · 3. Đọc hiểu · 4. Tự viết/Nói.
+          </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <select id="lt-select-lesson" class="px-3 py-1.5 text-xs border border-[#e1ebea] rounded-xl bg-white">
-            ${lessons.map((l) => `<option value="${l.id}" ${l.id === lesson.id ? 'selected' : ''}>${l.title}</option>`).join('')}
+          <select id="lt-select-lesson" class="px-3 py-1.5 text-xs font-semibold border border-[#e1ebea] rounded-xl bg-white max-w-[260px]">
+            <optgroup label="🏛️ Giáo trình Seoul (1A–1B · 16 bài)">
+              ${SEOUL_LESSON_LIST.map((l) => `<option value="${l.id}" ${l.id === lesson.id ? 'selected' : ''}>${l.title}</option>`).join('')}
+            </optgroup>
+            <optgroup label="📘 Tiếng Hàn Tổng hợp (Q1–Q6)">
+              ${tonghopLessons.map((l) => `<option value="${l.id}" ${l.id === lesson.id ? 'selected' : ''}>${l.title}</option>`).join('')}
+            </optgroup>
           </select>
-          <button id="lt-new-btn" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">🔄 Tạo đề mới</button>
+          <button id="lt-new-btn" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">🔄 Xáo lại đề</button>
         </div>
       </div>
 
-      <!-- Part 1: Trắc nghiệm -->
+      ${lessonTestSubmitted ? `
+        <div class="p-4 rounded-xl border-2 ${correctCount / totalAutoGradable >= 0.8 ? 'bg-[#edf7f1] border-[#b6dfc6] text-[#1c6b45]' : 'bg-[#fdf7e6] border-[#f0dfa8] text-[#7a5508]'} flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-sm sm:text-base">📊 Kết quả bài test: Đúng ${correctCount} / ${totalAutoGradable} câu (${Math.round((correctCount / totalAutoGradable) * 100)}%)</div>
+            <div class="text-xs opacity-90">Các câu làm sai đã tự động lưu vào <strong>Kho ghi chú & Lỗi sai</strong> để ôn lại.</div>
+          </div>
+          ${lessonRewriteEval ? `<span class="px-3 py-1 rounded-full bg-white text-xs font-extrabold text-[#15535e]">Điểm viết: ${lessonRewriteEval.score}/100</span>` : ''}
+        </div>
+      ` : ''}
+
+      <!-- Part 1: Trắc nghiệm bám sát bài học -->
       <div class="space-y-3">
-        <div class="text-xs font-bold text-[#15535e] uppercase">Phần 1: Trắc nghiệm Từ vựng, Ngữ pháp & Biến âm</div>
+        <div class="text-xs font-bold text-[#15535e] uppercase">Phần 1: Trắc nghiệm Từ vựng, Ngữ pháp, Nghe hiểu (${lessonQuiz.length} câu)</div>
         ${lessonQuiz.map((q, idx) => `
           <div class="p-3.5 rounded-xl border border-[#e1ebea] bg-[#f9fbfb] space-y-2">
-            <div class="font-bold text-sm kr">${idx + 1}. ${q.prompt}</div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-sm kr">${idx + 1}. ${q.prompt}</div>
+              ${q.audioKr ? `<button data-lt-spk="${q.audioKr}" class="hn-btn-primary px-2.5 py-1 text-xs shrink-0 cursor-pointer">🔊 Nghe</button>` : ''}
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               ${q.options.map((opt, oi) => {
                 const picked = lessonQuizAnswers[idx] === oi;
@@ -160,10 +364,43 @@ function renderLessonTestTab(el, container, ctx) {
         `).join('')}
       </div>
 
-      <!-- Part 2: Đọc đoạn văn -->
+      <!-- Part 2: Điền tiểu từ & Hoàn thành hội thoại chuẩn Workbook -->
+      ${lessonFillItems.length ? `
+        <div class="space-y-3 pt-2 border-t border-[#e1ebea]">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-[#15535e] uppercase">Phần 2: Điền tiểu từ, Chia đuôi & Hội thoại chuẩn Workbook (${lessonFillItems.length} câu)</div>
+            <button id="lt-open-kb" class="hn-btn-soft px-2.5 py-1 text-xs cursor-pointer">⌨️ Phím Hàn</button>
+          </div>
+          ${lessonFillItems.map((f, idx) => {
+            const val = lessonFillAnswers[idx] || '';
+            const ok = val.trim() === f.answer;
+            return `
+              <div class="p-3.5 rounded-xl border border-[#e1ebea] bg-[#f9fbfb] space-y-1.5">
+                ${f.a ? `<div class="kr text-xs sm:text-sm font-semibold text-[#607377]">${f.a}</div>` : ''}
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-sm kr font-bold text-[#172b30] flex flex-wrap items-center gap-1.5">
+                    <span>${idx + 1}. ${f.before}</span>
+                    <input data-lt-fill="${idx}" type="text" value="${val}" placeholder="..." class="w-28 px-2.5 py-1 text-center text-sm kr border-2 rounded-lg focus:outline-none ${
+                      lessonTestSubmitted
+                        ? (ok ? 'border-[#1c6b45] bg-[#edf7f1] text-[#1c6b45]' : 'border-[#b43c32] bg-[#fdf0ee] text-[#b43c32]')
+                        : 'border-[#15535e] bg-white'
+                    }" />
+                    <span>${f.after}</span>
+                  </div>
+                  <button data-lt-spk="${f.audioKr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer" title="Nghe câu chuẩn">🔊</button>
+                </div>
+                <div class="text-[11px] text-[#607377]">💡 Gợi ý: ${f.hint}</div>
+                ${lessonTestSubmitted ? `<div class="text-xs p-2 rounded-lg ${ok ? 'badge-sage' : 'badge-rose'}">${ok ? '✓ Chính xác!' : `✗ Đáp án chuẩn: <strong class="kr">${f.answer}</strong>.`} ${f.explain}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+
+      <!-- Part 3: Đọc hiểu đoạn văn của chính bài này -->
       <div class="space-y-3 pt-2 border-t border-[#e1ebea]">
         <div class="flex items-center justify-between">
-          <div class="text-xs font-bold text-[#15535e] uppercase">Phần 2: Đọc hiểu đoạn văn ngắn</div>
+          <div class="text-xs font-bold text-[#15535e] uppercase">Phần 3: Đọc hiểu đoạn văn trong bài</div>
           <button id="lt-read-audio" class="hn-btn-outline px-2.5 py-1 text-xs flex items-center gap-1 cursor-pointer"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Nghe đoạn văn</button>
         </div>
         <div class="p-4 rounded-xl bg-[#f4f7f7] border border-[#e1ebea] space-y-1.5">
@@ -179,29 +416,50 @@ function renderLessonTestTab(el, container, ctx) {
               if (oi === reading.answer) cls = 'bg-[#edf7f1] border-[#1c6b45] text-[#1c6b45] font-bold';
               else if (picked) cls = 'bg-[#fdf0ee] border-[#b43c32] text-[#b43c32]';
             }
-            return `<button data-lreadpick="${oi}" class="p-2.5 rounded-xl border text-left text-xs sm:text-sm cursor-pointer ${cls}">${opt}</button>`;
+            return `<button data-lreadpick="${oi}" class="p-2.5 rounded-xl border text-left text-xs sm:text-sm kr cursor-pointer ${cls}">${opt}</button>`;
           }).join('')}
         </div>
         ${lessonTestSubmitted ? `<div class="text-xs text-[#607377]">💡 ${reading.explain}</div>` : ''}
       </div>
 
-      <!-- Part 3: Tự viết lại câu -->
+      <!-- Part 4: Tự viết / Dịch câu (2 bước chấm đúng/sai trước rồi gợi ý + Mic nói thay vì viết) -->
       <div class="space-y-2.5 pt-2 border-t border-[#e1ebea]">
-        <div class="text-xs font-bold text-[#15535e] uppercase">Phần 3: Tự viết lại câu (AI chấm điểm & sửa tự nhiên)</div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-[#15535e] uppercase">Phần 4: Tự viết / Dịch câu (Chấm đúng bài bạn viết trước → Gợi ý sau)</div>
+          <button id="lt-rewrite-mic" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${lessonMicActive ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-soft'}">${lessonMicActive ? '⏹ Dừng thu' : '🎤 Nói thay vì gõ'}</button>
+        </div>
         <div class="text-xs font-semibold text-[#172b30]">${reading.rewritePrompt}</div>
-        <div class="text-xs kr text-[#607377] bg-[#fdf7e6] border border-[#f0dfa8] p-2.5 rounded-xl">${reading.rewriteSource}</div>
-        <textarea id="lt-rewrite-input" rows="2" class="w-full p-3 text-sm kr border border-[#e1ebea] rounded-xl" placeholder="Nhập câu tiếng Hàn của bạn...">${lessonRewriteText}</textarea>
+        ${reading.rewriteSource ? `<div class="text-xs kr text-[#607377] bg-[#fdf7e6] border border-[#f0dfa8] p-2.5 rounded-xl">${reading.rewriteSource}</div>` : ''}
+        <textarea id="lt-rewrite-input" rows="2" class="w-full p-3 text-sm kr border border-[#e1ebea] rounded-xl" placeholder="Nhập câu tiếng Hàn của bạn hoặc bấm 🎤 Nói thay vì gõ...">${lessonRewriteText}</textarea>
+        ${lessonMicActive ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe câu trả lời của bạn... <span id="lt-mic-interim" class="kr text-[#2b1d23]"></span></div>` : ''}
         ${lessonRewriteEval ? `
-          <div class="p-3 rounded-xl bg-[#edf7f1] border border-[#c7e6d4] text-xs space-y-1">
-            <div class="font-bold text-[#1c6b45]">Điểm viết câu: ${lessonRewriteEval.score}/100</div>
-            <div>${lessonRewriteEval.comment}</div>
-            <div class="kr font-bold text-[#172b30]">Câu tự nhiên gợi ý: ${lessonRewriteEval.natural_version}</div>
+          <div class="p-3.5 rounded-xl bg-white border border-[#e1ebea] text-xs space-y-2">
+            <div class="p-2.5 rounded-lg border ${
+              lessonRewriteEval.is_correct === 'correct'
+                ? 'bg-[#edf7f1] border-[#b6dfc6] text-[#1c6b45]'
+                : lessonRewriteEval.is_correct === 'almost'
+                  ? 'bg-[#fdf7e6] border-[#f0dfa8] text-[#7a5508]'
+                  : 'bg-[#fdebf0] border-[#f3b6c6] text-[#a43d5d]'
+            }">
+              <div class="font-extrabold">Bước 1 · ${lessonRewriteEval.verdict_title || `Điểm viết câu: ${lessonRewriteEval.score}/100`}</div>
+              <div class="mt-0.5">${lessonRewriteEval.verdict_detail || lessonRewriteEval.comment}</div>
+            </div>
+            ${(lessonRewriteEval.grammar_fixes || []).length ? `
+              <div class="space-y-1">
+                ${lessonRewriteEval.grammar_fixes.map((gf) => `<div class="p-2 rounded-lg badge-rose"><strong>${gf.issue}</strong> → <span class="kr font-bold">${gf.fix}</span> (${gf.reason})</div>`).join('')}
+              </div>
+            ` : ''}
+            <div class="p-2.5 rounded-lg bg-[#edf7f1] border border-[#c7e6d4] space-y-1">
+              <div class="font-bold text-[#1c6b45] uppercase text-[10px]">💡 Bước 2 · Gợi ý nên viết gì / Câu tự nhiên</div>
+              ${lessonRewriteEval.suggestion_guide ? `<div>${lessonRewriteEval.suggestion_guide}</div>` : ''}
+              <div class="kr font-bold text-[#172b30]">${lessonRewriteEval.natural_version}</div>
+            </div>
           </div>
         ` : ''}
       </div>
 
       <button id="lt-submit-all" class="w-full hn-btn-primary py-3 text-sm cursor-pointer ${lessonRewriteLoading ? 'opacity-60' : ''}">
-        ${lessonRewriteLoading ? 'Đang chấm toàn bộ bài test...' : (lessonTestSubmitted ? 'Làm lại & Sinh đề mới' : 'Nộp toàn bộ bài test 3 phần')}
+        ${lessonRewriteLoading ? 'Đang chấm toàn bộ bài test...' : (lessonTestSubmitted ? 'Làm lại & Xáo lại đề mới' : `Nộp toàn bộ bài test (${totalAutoGradable + 1} câu)`)}
       </button>
     </div>
   `;
@@ -214,21 +472,28 @@ function renderLessonTestTab(el, container, ctx) {
     renderPractice(container, ctx);
   });
   document.getElementById('lt-new-btn')?.addEventListener('click', () => {
-    lessonQuiz = buildFreshQuiz(4);
-    lessonQuizAnswers = {};
-    lessonReadPick = null;
-    lessonTestSubmitted = false;
+    lessonQuiz = null;
+    lessonRewriteText = '';
     lessonRewriteEval = null;
-    ctx.showToast('Đã tạo đề test mới cho bài học!', 'success');
+    ctx.showToast('Đã xáo lại bộ đề mới bám sát bài học!', 'success');
     renderPractice(container, ctx);
   });
+  document.getElementById('lt-open-kb')?.addEventListener('click', () => ctx.toggleKoreanKeyboard?.(true));
   document.getElementById('lt-read-audio')?.addEventListener('click', () => speakKorean(reading.passageKr, 0.88));
+  el.querySelectorAll('[data-lt-spk]').forEach((b) =>
+    b.addEventListener('click', () => speakKorean(b.dataset.ltSpk, 0.88))
+  );
   el.querySelectorAll('[data-ltpick]').forEach((b) =>
     b.addEventListener('click', () => {
       if (lessonTestSubmitted) return;
       const [qi, oi] = b.dataset.ltpick.split(':').map(Number);
       lessonQuizAnswers[qi] = oi;
       renderPractice(container, ctx);
+    })
+  );
+  el.querySelectorAll('[data-lt-fill]').forEach((inp) =>
+    inp.addEventListener('input', (e) => {
+      lessonFillAnswers[Number(inp.dataset.ltFill)] = e.target.value;
     })
   );
   el.querySelectorAll('[data-lreadpick]').forEach((b) =>
@@ -239,12 +504,35 @@ function renderLessonTestTab(el, container, ctx) {
     })
   );
   document.getElementById('lt-rewrite-input')?.addEventListener('input', (e) => { lessonRewriteText = e.target.value; });
+  document.getElementById('lt-rewrite-mic')?.addEventListener('click', () => {
+    if (lessonMicActive) {
+      lessonMicHandle?.stop();
+      lessonMicActive = false;
+      renderPractice(container, ctx);
+      return;
+    }
+    lessonMicActive = true;
+    renderPractice(container, ctx);
+    lessonMicHandle = startKoreanRecognition({
+      continuous: false,
+      onInterim: (txt) => {
+        const iEl = document.getElementById('lt-mic-interim');
+        if (iEl) iEl.textContent = `"${txt}"`;
+      },
+      onResult: (spoken) => {
+        if (spoken) lessonRewriteText = spoken;
+      },
+      onError: (m) => ctx.showToast(m, 'error'),
+      onEnd: () => {
+        lessonMicActive = false;
+        lessonMicHandle = null;
+        renderPractice(container, ctx);
+      }
+    });
+  });
   document.getElementById('lt-submit-all')?.addEventListener('click', async () => {
     if (lessonTestSubmitted) {
-      lessonQuiz = buildFreshQuiz(4);
-      lessonQuizAnswers = {};
-      lessonReadPick = null;
-      lessonTestSubmitted = false;
+      lessonQuiz = null;
       lessonRewriteText = '';
       lessonRewriteEval = null;
       renderPractice(container, ctx);
@@ -259,6 +547,18 @@ function renderLessonTestTab(el, container, ctx) {
           userAnswer: lessonQuizAnswers[i] != null ? q.options[lessonQuizAnswers[i]] : '(Trống)',
           correctAnswer: q.options[q.answer],
           explanation: q.explain,
+          source: `Test ${lesson.title}`
+        });
+      }
+    });
+    lessonFillItems.forEach((f, i) => {
+      if ((lessonFillAnswers[i] || '').trim() !== f.answer) {
+        store.logError({
+          skill: 'Workbook Ngữ pháp',
+          prompt: `${f.before} ___ ${f.after}`,
+          userAnswer: (lessonFillAnswers[i] || '').trim() || '(Trống)',
+          correctAnswer: f.answer,
+          explanation: f.explain,
           source: `Test ${lesson.title}`
         });
       }
@@ -279,7 +579,7 @@ function renderLessonTestTab(el, container, ctx) {
       lessonRewriteEval = await gradeSentenceAI(reading.rewriteTargetWord, lessonRewriteText);
       lessonRewriteLoading = false;
     }
-    ctx.showToast('Đã chấm xong bài test 3 kỹ năng!', 'success');
+    ctx.showToast('Đã chấm xong bài test 4 phần!', 'success');
     renderPractice(container, ctx);
   });
 }

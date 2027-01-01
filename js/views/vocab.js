@@ -2,21 +2,27 @@
 
 import { store } from '../store.js';
 import { VOCAB_IMAGES } from '../data_extra.js';
+import { SEOUL_LESSON_LIST, SEOUL_FULL_TEXTBOOK } from '../seoul_textbook_full.js';
+import { EXTRA_LESSON_VOCAB } from '../textbook_vocab_supplement.js';
+import { SEOUL_K1_VOCAB } from '../seoul_k1_summary.js';
+import { SEOUL_K1_LECTURES } from '../seoul_k1_lectures.js';
 import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
 import { speakKorean, startKoreanRecognition, lookupAndEnrichWord } from '../ai.js';
 import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 
 let selectedVocabId = null;
+let filterBookType = 'all'; // 'all' | 'tonghop' | 'seoul' | 'k1' | 'custom'
 let filterLessonId = 'all'; // 'all' | lessonId | 'custom'
 let filterStatus = 'all';
 let searchQuery = '';
 let hideViTranslation = false;
 
-// Per-Lesson Flashcard Review Mode
+// Per-Lesson Flashcard Review Mode (AOI Voice-First style)
 let reviewMode = false;
 let reviewQueue = [];
 let reviewIdx = 0;
 let reviewFlipped = false;
+let extraVocabStatuses = {}; // { [id]: 'new'|'learning'|'mastered' }
 
 // Voice / Mic pronunciation state
 let vocabMicTarget = null;
@@ -63,10 +69,69 @@ function toggleVocabMic({ tag, expectedKr, interimId, container, ctx }) {
   });
 }
 
+function getAllBookVocab() {
+  const tonghop = (store.state.vocab || []).map((v) => ({
+    ...v,
+    bookType: v.lessonId ? 'tonghop' : 'custom'
+  }));
+  const seoulItems = [];
+  SEOUL_LESSON_LIST.forEach((l) => {
+    const full = SEOUL_FULL_TEXTBOOK[l.id];
+    const seen = new Set();
+    const combined = [...(full?.vocab || []), ...(EXTRA_LESSON_VOCAB[l.id] || [])].filter((v) => {
+      if (seen.has(v.kr)) return false;
+      seen.add(v.kr);
+      return true;
+    });
+    combined.forEach((v, idx) => {
+      const id = `sv-${l.id}-${idx}`;
+      seoulItems.push({
+        id,
+        korean: v.kr,
+        meaning: v.vi,
+        partOfSpeech: v.cat || 'Từ vựng',
+        topikLevel: 1,
+        book: l.source,
+        bookType: 'seoul',
+        lessonId: l.id,
+        status: extraVocabStatuses[id] || 'new',
+        hanja: v.hanViet ? [{ char: v.kr[0] || '', hanViet: v.hanViet, hanja: '', meaning: v.vi }] : [],
+        examples: (full?.copySentences || []).filter((s) => s.kr.includes(v.kr.replace(/다$/, ''))).slice(0, 2)
+      });
+    });
+  });
+  const k1Items = [];
+  SEOUL_K1_LECTURES.forEach((lec) => {
+    (SEOUL_K1_VOCAB[lec.id] || []).forEach((v, idx) => {
+      const id = `k1v-${lec.id}-${idx}`;
+      k1Items.push({
+        id,
+        korean: v.kr,
+        meaning: v.vi,
+        partOfSpeech: v.cat || 'Bài giảng K1',
+        topikLevel: 1,
+        book: `Khóa K1 · ${lec.session}`,
+        bookType: 'k1',
+        lessonId: lec.id,
+        status: extraVocabStatuses[id] || 'new',
+        hanja: [],
+        examples: []
+      });
+    });
+  });
+  return [...tonghop, ...seoulItems, ...k1Items];
+}
+
 function getLessonMetaMap() {
   const map = {};
   (store.getAllLessons() || []).forEach((l) => {
     map[l.id] = l;
+  });
+  SEOUL_LESSON_LIST.forEach((l) => {
+    map[l.id] = l;
+  });
+  SEOUL_K1_LECTURES.forEach((lec) => {
+    map[lec.id] = { id: lec.id, title: `${lec.session}: ${lec.title}` };
   });
   return map;
 }
@@ -83,22 +148,42 @@ function getLessonGroupLabel(key, lessonMap) {
 }
 
 export function renderVocab(container, ctx) {
-  const allVocab = store.state.vocab;
+  const allVocab = getAllBookVocab();
   const lessonMap = getLessonMetaMap();
 
-  // Build ordered list of lessons that actually have vocab
+  const bookScopedVocab = filterBookType === 'all'
+    ? allVocab
+    : allVocab.filter((v) => v.bookType === filterBookType);
+
+  const bookCounts = {
+    all: allVocab.length,
+    tonghop: allVocab.filter((v) => v.bookType === 'tonghop').length,
+    seoul: allVocab.filter((v) => v.bookType === 'seoul').length,
+    k1: allVocab.filter((v) => v.bookType === 'k1').length,
+    custom: allVocab.filter((v) => v.bookType === 'custom').length
+  };
+
+  // Build ordered list of lessons that actually have vocab in the selected Book Type
   const groupCounts = {};
-  allVocab.forEach((v) => {
+  bookScopedVocab.forEach((v) => {
     const k = getLessonGroupKey(v);
     groupCounts[k] = (groupCounts[k] || 0) + 1;
   });
+  const allOrderedIds = [
+    ...SEOUL_LESSON_LIST.map((l) => l.id),
+    ...(store.getAllLessons() || []).map((l) => l.id),
+    ...SEOUL_K1_LECTURES.map((l) => l.id)
+  ];
   const orderedLessonKeys = [
-    ...(store.getAllLessons() || []).map((l) => l.id).filter((id) => groupCounts[id] > 0),
-    ...Object.keys(groupCounts).filter((k) => k !== 'custom' && !lessonMap[k]),
+    ...allOrderedIds.filter((id) => groupCounts[id] > 0),
+    ...Object.keys(groupCounts).filter((k) => k !== 'custom' && !allOrderedIds.includes(k)),
     ...(groupCounts.custom ? ['custom'] : [])
   ];
+  if (filterLessonId !== 'all' && !groupCounts[filterLessonId]) {
+    filterLessonId = 'all';
+  }
 
-  const filtered = allVocab.filter((v) => {
+  const filtered = bookScopedVocab.filter((v) => {
     const matchLesson = filterLessonId === 'all' || getLessonGroupKey(v) === filterLessonId;
     const matchStatus = filterStatus === 'all' || v.status === filterStatus;
     const q = searchQuery.toLowerCase().trim();
@@ -107,7 +192,7 @@ export function renderVocab(container, ctx) {
   });
 
   if (!selectedVocabId || !filtered.some((v) => v.id === selectedVocabId)) {
-    selectedVocabId = filtered[0]?.id || allVocab[0]?.id || null;
+    selectedVocabId = filtered[0]?.id || bookScopedVocab[0]?.id || allVocab[0]?.id || null;
   }
   const active = allVocab.find((v) => v.id === selectedVocabId);
 
@@ -122,12 +207,12 @@ export function renderVocab(container, ctx) {
 
   container.innerHTML = `
     <div class="space-y-4">
-      <!-- Top Lesson Selector Bar ("Chia theo từng bài để ôn") -->
-      <div class="hn-card p-3.5 space-y-2.5">
+      <!-- Top Book Type & Lesson Selector Bar ("Chia theo loại sách -> từng bài") -->
+      <div class="hn-card p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="text-xs font-extrabold text-[#15535e] uppercase">📚 Ôn từ vựng theo từng bài học</div>
-            <div class="text-[11px] text-[#607377]">Chọn bài cụ thể bên dưới rồi bấm <strong>⚡ Ôn Flashcard bài này</strong> để thuộc nhanh theo đúng giáo trình.</div>
+            <div class="text-xs font-extrabold text-[#15535e] uppercase">📚 Kho Từ vựng chia theo Loại sách & Từng bài</div>
+            <div class="text-[11px] text-[#607377]">Chọn loại sách → chọn bài cụ thể rồi bấm <strong>⚡ Ôn Flashcard (kèm 🎤 Nói kiểu AOI)</strong>.</div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <button id="btn-start-lesson-flashcard" class="hn-btn-primary px-3.5 py-1.5 text-xs cursor-pointer">
@@ -137,9 +222,24 @@ export function renderVocab(container, ctx) {
           </div>
         </div>
 
+        <!-- Book Type Tabs -->
+        <div class="flex flex-wrap gap-1.5">
+          ${[
+            { id: 'all', label: `Tất cả sách (${bookCounts.all})` },
+            { id: 'seoul', label: `🏛️ Giáo trình Seoul 1A–1B (${bookCounts.seoul})` },
+            { id: 'tonghop', label: `📘 Tiếng Hàn Tổng hợp (${bookCounts.tonghop})` },
+            { id: 'k1', label: `🎬 Bài giảng K1 (${bookCounts.k1})` },
+            { id: 'custom', label: `📝 Từ tự thêm (${bookCounts.custom})` }
+          ].map((bt) => `
+            <button data-vbook="${bt.id}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+              filterBookType === bt.id ? 'bg-[#a43d5d] text-white' : 'bg-[#f4f7f7] text-[#607377] hover:text-[#172b30]'
+            }">${bt.label}</button>
+          `).join('')}
+        </div>
+
         <div class="flex flex-wrap items-center gap-2">
           <select id="vocab-lesson-select" class="flex-1 min-w-[210px] px-3 py-2 text-xs font-bold border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]">
-            <option value="all" ${filterLessonId === 'all' ? 'selected' : ''}>Tất cả các bài (${allVocab.length} từ · ${orderedLessonKeys.length} nhóm)</option>
+            <option value="all" ${filterLessonId === 'all' ? 'selected' : ''}>Tất cả các bài trong mục này (${bookScopedVocab.length} từ · ${orderedLessonKeys.length} bài)</option>
             ${orderedLessonKeys.map((k) => `
               <option value="${k}" ${filterLessonId === k ? 'selected' : ''}>${getLessonGroupLabel(k, lessonMap)} (${groupCounts[k]} từ)</option>
             `).join('')}
@@ -253,6 +353,14 @@ export function renderVocab(container, ctx) {
     const inp = document.getElementById('vocab-search');
     if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   });
+  container.querySelectorAll('[data-vbook]').forEach((b) =>
+    b.addEventListener('click', () => {
+      filterBookType = b.dataset.vbook;
+      filterLessonId = 'all';
+      reviewMode = false;
+      renderVocab(container, ctx);
+    })
+  );
   container.querySelectorAll('[data-vfilter]').forEach((b) =>
     b.addEventListener('click', () => {
       filterStatus = b.dataset.vfilter;
@@ -292,19 +400,39 @@ export function renderVocab(container, ctx) {
     })
   );
 
-  // Flashcard controls
+  const setAnyVocabStatus = (vObj, st) => {
+    if (!vObj) return;
+    if (vObj.bookType === 'seoul' || vObj.bookType === 'k1') {
+      extraVocabStatuses[vObj.id] = st;
+    } else {
+      store.setVocabStatus(vObj.id, st);
+    }
+  };
+
+  // Flashcard controls (AOI Voice-First style)
   if (reviewMode) {
     const curCard = allVocab.find((v) => v.id === reviewQueue[reviewIdx]);
-    document.getElementById('fc-speak')?.addEventListener('click', () => curCard && speakKorean(curCard.korean, 0.9));
+    document.getElementById('fc-speak')?.addEventListener('click', () => curCard && speakKorean(curCard.korean, 0.92));
+    document.getElementById('fc-speak-slow')?.addEventListener('click', () => curCard && speakKorean(curCard.korean, 0.68));
+    document.getElementById('fc-mic')?.addEventListener('click', () => {
+      if (!curCard) return;
+      toggleVocabMic({
+        tag: `fc-${curCard.id}`,
+        expectedKr: curCard.korean,
+        interimId: 'fc-mic-interim',
+        container,
+        ctx
+      });
+    });
     document.getElementById('fc-flip')?.addEventListener('click', () => { reviewFlipped = !reviewFlipped; renderVocab(container, ctx); });
     document.getElementById('fc-mark-hard')?.addEventListener('click', () => {
-      if (curCard) store.setVocabStatus(curCard.id, 'learning');
+      setAnyVocabStatus(curCard, 'learning');
       reviewIdx += 1;
       reviewFlipped = false;
       renderVocab(container, ctx);
     });
     document.getElementById('fc-mark-easy')?.addEventListener('click', () => {
-      if (curCard) store.setVocabStatus(curCard.id, 'mastered');
+      setAnyVocabStatus(curCard, 'mastered');
       reviewIdx += 1;
       reviewFlipped = false;
       renderVocab(container, ctx);
@@ -339,7 +467,7 @@ export function renderVocab(container, ctx) {
     });
     document.querySelectorAll('[data-set-vstatus]').forEach((b) =>
       b.addEventListener('click', () => {
-        store.setVocabStatus(active.id, b.dataset.setVstatus);
+        setAnyVocabStatus(active, b.dataset.setVstatus);
         ctx.showToast('Đã cập nhật trạng thái từ vựng!', 'success');
         renderVocab(container, ctx);
       })
@@ -415,7 +543,7 @@ export function renderVocab(container, ctx) {
 }
 
 function renderLessonFlashcardHTML() {
-  const allVocab = store.state.vocab;
+  const allVocab = getAllBookVocab();
   if (reviewIdx >= reviewQueue.length) {
     return `
       <div class="hn-card p-8 text-center space-y-4 max-w-lg mx-auto">
@@ -433,21 +561,30 @@ function renderLessonFlashcardHTML() {
   if (!card) return '';
   const ph = analyzePhonetics(card.korean);
   const pct = Math.round(((reviewIdx + 1) / reviewQueue.length) * 100);
+  const fcTag = `fc-${card.id}`;
+  const isFcMic = vocabMicTarget === fcTag;
+  const fcEv = vocabDetailSpeechEval[fcTag];
+
   return `
     <div class="hn-card p-6 max-w-lg mx-auto space-y-4">
       <div class="flex items-center justify-between text-xs text-[#607377]">
-        <span>Thẻ <strong>${reviewIdx + 1} / ${reviewQueue.length}</strong></span>
-        <span>${pct}%</span>
+        <span>Thẻ <strong>${reviewIdx + 1} / ${reviewQueue.length}</strong> · ${card.book || 'Từ vựng'}</span>
+        <span class="tabular-nums">${pct}%</span>
       </div>
       <div class="w-full h-2 rounded-full bg-[#f4f7f7] overflow-hidden">
         <div class="h-full bg-[#15535e] transition-all" style="width:${pct}%"></div>
       </div>
 
-      <div class="p-6 rounded-2xl bg-[#fbfaf8] border border-[#e1ebea] text-center space-y-2.5">
-        <div class="text-3xl">${card.emoji || '🇰🇷'}</div>
+      <div class="p-6 rounded-2xl bg-[#fbfaf8] border border-[#e1ebea] text-center space-y-3">
         <div class="text-3xl font-extrabold kr text-[#172b30]">${card.korean}</div>
         <div class="text-sm font-bold kr text-[#15535e]">[${ph.phonetic}]</div>
-        <button id="fc-speak" class="hn-btn-soft px-3.5 py-1.5 text-xs cursor-pointer">🔊 Nghe phát âm</button>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button id="fc-speak" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">🔊 Nghe chuẩn</button>
+          <button id="fc-speak-slow" class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">🐢 Chậm 0.7x</button>
+          <button id="fc-mic" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${isFcMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-primary'}">${isFcMic ? '⏹ Dừng & Chấm' : '🎤 Đọc to kiểu AOI'}</button>
+        </div>
+        ${isFcMic ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#a43d5d] font-semibold">🎙️ Đang nghe bạn đọc "${card.korean}"... <span id="fc-mic-interim" class="kr text-[#2b1d23]"></span></div>` : ''}
+        ${fcEv ? `<div class="text-left">${renderSpeechEvalCardHTML(fcEv, { compact: true })}</div>` : ''}
       </div>
 
       ${!reviewFlipped ? `
