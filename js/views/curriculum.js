@@ -128,7 +128,20 @@ function getFullTextbookLesson(lesson) {
   }
   if (FULL_TEXTBOOK_LESSONS[lesson.id]) {
     const base = FULL_TEXTBOOK_LESSONS[lesson.id];
-    return { ...base, vocab: mergeLessonVocab(base.vocab, lesson.id) };
+    const mergedVocab = mergeLessonVocab(base.vocab, lesson.id);
+    const autoMcq = (base.wbVocabMCQ && base.wbVocabMCQ.length)
+      ? base.wbVocabMCQ
+      : mergedVocab.slice(0, 3).map((v, i) => {
+          const others = mergedVocab.filter((o) => o.kr !== v.kr).slice(i, i + 3);
+          const opts = [v.vi, ...others.map((o) => o.vi)].slice(0, 4);
+          return {
+            q: `Nghĩa tiếng Việt đúng của từ "${v.kr}" là gì?`,
+            options: opts,
+            answer: 0,
+            explain: `${v.kr} = ${v.vi}${v.hanViet ? ` (${v.hanViet})` : ''}.`
+          };
+        });
+    return { ...base, vocab: mergedVocab, wbVocabMCQ: autoMcq };
   }
   const preset = TEXTBOOK_SLIDES[lesson.id];
   const allVocab = store.state.vocab;

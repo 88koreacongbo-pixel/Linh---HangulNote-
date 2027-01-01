@@ -74,6 +74,28 @@ function getAllBookVocab() {
     ...v,
     bookType: v.lessonId ? 'tonghop' : 'custom'
   }));
+  const seenTonghop = new Set(tonghop.map((v) => v.korean));
+  const tonghopExtra = [];
+  (store.getAllLessons() || []).forEach((l) => {
+    (EXTRA_LESSON_VOCAB[l.id] || []).forEach((v, idx) => {
+      if (seenTonghop.has(v.kr)) return;
+      seenTonghop.add(v.kr);
+      const id = `thv-${l.id}-${idx}`;
+      tonghopExtra.push({
+        id,
+        korean: v.kr,
+        meaning: v.vi,
+        partOfSpeech: v.cat || 'Từ vựng',
+        topikLevel: Number(l.book) || 1,
+        book: l.source || 'Tiếng Hàn Tổng hợp',
+        bookType: 'tonghop',
+        lessonId: l.id,
+        status: extraVocabStatuses[id] || 'new',
+        hanja: v.hanViet ? [{ char: v.kr[0] || '', hanViet: v.hanViet, hanja: '', meaning: v.vi }] : [],
+        examples: []
+      });
+    });
+  });
   const seoulItems = [];
   SEOUL_LESSON_LIST.forEach((l) => {
     const full = SEOUL_FULL_TEXTBOOK[l.id];
@@ -119,7 +141,7 @@ function getAllBookVocab() {
       });
     });
   });
-  return [...tonghop, ...seoulItems, ...k1Items];
+  return [...tonghop, ...tonghopExtra, ...seoulItems, ...k1Items];
 }
 
 function getLessonMetaMap() {

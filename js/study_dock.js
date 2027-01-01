@@ -32,11 +32,13 @@ let dockOpen = false;
 let dockTab = 'notebook'; // 'notebook' | 'video'
 let halfSheetMode = false; // Mobile-friendly bottom half sheet so video stays visible above
 let layoutMode = 'stack'; // 'stack' | 'split'
-let showSavedList = true;
+let showSavedList = false;
 let noteSearch = '';
 let embedInfo = null;
 let recentVideos = [];
-let activeNoteId = null;
+let activeNoteId = null; // null = ✨ Trang mới; string = đang mở & bổ sung trang đã lưu
+let draftTitle = '';
+let draftBody = '';
 let navigateRef = null;
 let toastRef = null;
 
@@ -143,13 +145,20 @@ export function initStudyDock({ navigate, showToast }) {
 }
 
 export function toggleStudyDock(forceState = null, tab = null) {
+  const wasOpen = dockOpen;
   if (tab) dockTab = tab;
   dockOpen = forceState !== null ? forceState : !dockOpen;
   const panel = document.getElementById('study-companion-panel');
   const fab = document.getElementById('global-study-fab');
   if (!panel) return;
   if (dockOpen) {
-    // On small phone screens, default to comfortable half-screen bottom sheet when opened so video/lesson stays visible on top!
+    // Khi mở Vở ghi từ trạng thái đóng -> luôn mở ra Trang mới sạch sẽ (vẫn chọn lại trang đã lưu để bổ sung ngay bên trên)
+    if (!wasOpen) {
+      activeNoteId = null;
+      draftTitle = '';
+      draftBody = '';
+      showSavedList = false;
+    }
     if (window.innerWidth < 640 && forceState === true) {
       halfSheetMode = true;
     }
@@ -189,10 +198,11 @@ function renderStudyDock() {
   applyPanelPosition(panel);
 
   const allNotes = store.state.notes || [];
-  if (!activeNoteId || !allNotes.some((n) => n.id === activeNoteId)) {
-    activeNoteId = allNotes[0]?.id || null;
+  if (activeNoteId && !allNotes.some((n) => n.id === activeNoteId)) {
+    activeNoteId = null;
   }
-  const currentNote = allNotes.find((n) => n.id === activeNoteId);
+  const currentNote = activeNoteId ? allNotes.find((n) => n.id === activeNoteId) : null;
+  const isNewPage = !currentNote;
   const q = noteSearch.trim().toLowerCase();
   const filteredNotes = q
     ? allNotes.filter((n) => (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q) || (n.tag || '').toLowerCase().includes(q))
@@ -203,7 +213,7 @@ function renderStudyDock() {
       <div class="px-3 py-2 flex items-center justify-between gap-2 bg-[#f6f4f0] border-b border-[#e1ebea]">
         <button id="sd-toggle-list" class="text-xs font-extrabold text-[#15535e] flex items-center gap-1.5 cursor-pointer">
           <span>${showSavedList ? '▾' : '▸'}</span>
-          <span>📚 Các trang vở đã lưu (${allNotes.length})</span>
+          <span>📚 Danh sách trang đã lưu (${allNotes.length})</span>
         </button>
         <input id="sd-note-search" type="text" value="${escapeHtml(noteSearch)}" placeholder="Tìm trang vở..." class="w-32 sm:w-40 px-2 py-0.5 text-[11px] border border-[#e1ebea] rounded-lg bg-white focus:outline-none focus:border-[#15535e]" />
       </div>
@@ -218,11 +228,11 @@ function renderStudyDock() {
               }">
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
-                    <span class="text-xs font-bold ${isAct ? 'text-[#15535e]' : 'text-[#172b30]'} truncate">${isAct ? '● ' : ''}${escapeHtml(n.title)}</span>
+                    <span class="text-xs font-bold ${isAct ? 'text-[#a43d5d]' : 'text-[#172b30]'} truncate">${isAct ? '✏️ ' : ''}${escapeHtml(n.title)}</span>
                   </div>
                   <div class="text-[10px] text-[#607377] truncate mt-0.5">${escapeHtml(n.tag || 'Vở ghi')} · ${n.createdAt || ''} ${preview ? `— ${escapeHtml(preview)}` : ''}</div>
                 </div>
-                ${allNotes.length > 1 ? `<button data-sd-del-note="${n.id}" class="text-[11px] text-[#a83d5d] hover:underline px-1.5 py-0.5 shrink-0 cursor-pointer" title="Xoá trang vở này">✕</button>` : ''}
+                <button data-sd-del-note="${n.id}" class="text-[11px] text-[#a43d5d] hover:underline px-1.5 py-0.5 shrink-0 cursor-pointer" title="Xoá trang vở này">✕</button>
               </div>
             `;
           }).join('') : `<div class="p-3 text-xs text-center text-[#607377]">Không tìm thấy trang vở phù hợp.</div>`}
@@ -233,27 +243,33 @@ function renderStudyDock() {
 
   const notebookBlock = `
     <div class="flex-1 flex flex-col min-h-0 space-y-2.5">
-      <!-- Create New Named Page -->
-      <div class="flex gap-1.5 shrink-0">
-        <input id="sd-new-page-name" type="text" placeholder="Tên trang vở mới (VD: Seoul K1 - Buổi 6)..." class="flex-1 px-2.5 py-1.5 text-xs border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]" />
-        <button id="sd-new-page" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer shrink-0">+ Tạo trang</button>
+      <!-- Quick Selector: New Page OR Pick Any Saved Page to Edit/Append -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="sd-page-select" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-bold border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]">
+          <option value="__new__" ${isNewPage ? 'selected' : ''}>✨ Trang mới (Viết ghi chú mới)</option>
+          ${allNotes.map((n) => `
+            <option value="${n.id}" ${n.id === activeNoteId ? 'selected' : ''}>📄 ${escapeHtml(n.title)} (${n.createdAt || ''})</option>
+          `).join('')}
+        </select>
+        <button id="sd-new-page" class="hn-btn-soft px-2.5 py-1.5 text-xs font-bold cursor-pointer shrink-0" title="Mở một trang trắng mới">+ Trang mới</button>
       </div>
 
-      <!-- Saved Pages Gallery/List -->
+      <!-- Saved Pages Gallery/List (Collapsible) -->
       ${savedPagesBlock}
 
-      <!-- Active Page Editor -->
-      ${currentNote ? `
-        <div class="flex items-center justify-between gap-2 shrink-0">
-          <input id="sd-note-title" type="text" value="${escapeHtml(currentNote.title)}" placeholder="Tiêu đề trang vở..." class="flex-1 px-2.5 py-1.5 text-xs font-bold border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]" />
-          <button id="sd-save-note" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer shrink-0">💾 Lưu</button>
-        </div>
-        <textarea id="sd-note-body" class="flex-1 min-h-[160px] w-full p-3 text-xs sm:text-sm kr border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e] resize-none" placeholder="Ghi chép bài giảng tại đây (tự động lưu & đồng bộ với Kho ghi chú)..." style="background-color:#fdfbf7; background-image: repeating-linear-gradient(transparent, transparent 27px, #efe6e1 28px); line-height: 28px;">${escapeHtml(currentNote.content)}</textarea>
-      ` : `
-        <div class="p-4 text-center text-xs text-[#607377] bg-[#fbfaf8] rounded-xl border border-[#e1ebea]">
-          Chưa có trang vở nào. Nhập tên ở trên rồi bấm <strong>+ Tạo trang</strong> để bắt đầu ghi bài!
-        </div>
-      `}
+      <!-- Status Pill + Title + Save -->
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <input id="sd-note-title" type="text" value="${escapeHtml(isNewPage ? draftTitle : currentNote.title)}" placeholder="${isNewPage ? 'Đặt tên trang mới (VD: Seoul 1A - Bài 5)...' : 'Tiêu đề trang đang bổ sung...'}" class="flex-1 px-2.5 py-1.5 text-xs font-bold border border-[#e1ebea] rounded-xl bg-white focus:outline-none focus:border-[#15535e]" />
+        <button id="sd-save-note" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer shrink-0">${isNewPage ? '💾 Lưu trang mới' : '💾 Lưu bổ sung'}</button>
+      </div>
+      <div class="text-[11px] flex items-center justify-between px-1 shrink-0">
+        <span class="font-semibold ${isNewPage ? 'text-[#15535e]' : 'text-[#a43d5d]'}">
+          ${isNewPage ? '✨ Đang viết Trang mới — nhập nội dung rồi bấm Lưu trang mới' : `✏️ Đang mở & bổ sung trực tiếp trang "${escapeHtml(currentNote.title)}"`}
+        </span>
+      </div>
+
+      <!-- Active Lined Notebook Editor -->
+      <textarea id="sd-note-body" class="flex-1 min-h-[170px] w-full p-3 text-xs sm:text-sm kr border border-[#e1ebea] rounded-xl focus:outline-none focus:border-[#15535e] resize-none" placeholder="${isNewPage ? 'Bắt đầu ghi bài trang mới tại đây...' : 'Viết bổ sung thêm vào trang vở đã lưu này (tự động lưu)...'}" style="background-color:#fdfbf7; background-image: repeating-linear-gradient(transparent, transparent 27px, #efe6e1 28px); line-height: 28px;">${escapeHtml(isNewPage ? draftBody : currentNote.content)}</textarea>
     </div>
   `;
 
@@ -346,11 +362,25 @@ function renderStudyDock() {
     if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   });
 
+  panel.querySelector('#sd-page-select')?.addEventListener('change', (e) => {
+    saveCurrentNote(true);
+    const val = e.target.value;
+    if (val === '__new__') {
+      activeNoteId = null;
+      draftTitle = '';
+      draftBody = '';
+    } else {
+      activeNoteId = val;
+    }
+    renderStudyDock();
+  });
+
   panel.querySelectorAll('[data-sd-open-note]').forEach((row) =>
     row.addEventListener('click', (e) => {
       if (e.target.closest('[data-sd-del-note]')) return;
       saveCurrentNote(true);
       activeNoteId = row.dataset.sdOpenNote;
+      showSavedList = false;
       renderStudyDock();
     })
   );
@@ -359,7 +389,11 @@ function renderStudyDock() {
       e.stopPropagation();
       const id = btn.dataset.sdDelNote;
       store.deleteNote(id);
-      if (activeNoteId === id) activeNoteId = store.state.notes[0]?.id || null;
+      if (activeNoteId === id) {
+        activeNoteId = null;
+        draftTitle = '';
+        draftBody = '';
+      }
       toastRef?.('Đã xoá trang vở.');
       renderStudyDock();
     })
@@ -382,43 +416,73 @@ function renderStudyDock() {
     b.addEventListener('click', () => { embedInfo = recentVideos[Number(b.dataset.rvIdx)]; renderStudyDock(); })
   );
 
-  const createNamedPage = () => {
-    const nameInp = panel.querySelector('#sd-new-page-name');
-    const customTitle = nameInp?.value.trim() || `Vở ghi bài (${new Date().toISOString().slice(0, 10)})`;
-    store.addNote({
-      title: customTitle,
-      content: '• Từ mới:\n• Ngữ pháp:\n• Câu ví dụ:\n',
-      tag: 'Vở ghi bài'
-    });
-    activeNoteId = store.state.notes[0].id;
-    toastRef?.(`Đã tạo trang vở "${customTitle}"!`, 'success');
+  panel.querySelector('#sd-new-page')?.addEventListener('click', () => {
+    saveCurrentNote(true);
+    activeNoteId = null;
+    draftTitle = '';
+    draftBody = '';
     renderStudyDock();
-  };
-  panel.querySelector('#sd-new-page')?.addEventListener('click', createNamedPage);
-  panel.querySelector('#sd-new-page-name')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); createNamedPage(); }
+    panel.querySelector('#sd-note-title')?.focus();
   });
 
   const saveCurrentNote = (silent = false) => {
-    const n = store.state.notes.find((x) => x.id === activeNoteId);
-    if (!n) return;
     const tInp = panel.querySelector('#sd-note-title');
     const bInp = panel.querySelector('#sd-note-body');
-    if (tInp) n.title = tInp.value.trim() || n.title;
-    if (bInp) n.content = bInp.value;
+    const titleVal = (tInp?.value || '').trim();
+    const bodyVal = bInp?.value || '';
+
+    if (!activeNoteId) {
+      // Đang ở Trang mới: chỉ lưu nếu người dùng đã gõ nội dung hoặc tiêu đề
+      if (!titleVal && !bodyVal.trim()) {
+        if (!silent) toastRef?.('Hãy viết nội dung hoặc đặt tên trang trước khi lưu nhé.', 'error');
+        return;
+      }
+      const finalTitle = titleVal || `Vở ghi (${new Date().toISOString().slice(0, 10)})`;
+      store.addNote({
+        title: finalTitle,
+        content: bodyVal,
+        tag: 'Vở ghi bài'
+      });
+      activeNoteId = store.state.notes[0].id;
+      draftTitle = '';
+      draftBody = '';
+      if (!silent) toastRef?.(`💾 Đã lưu trang mới "${finalTitle}"!`, 'success');
+      return;
+    }
+
+    const n = store.state.notes.find((x) => x.id === activeNoteId);
+    if (!n) return;
+    if (tInp) n.title = titleVal || n.title;
+    if (bInp) n.content = bodyVal;
     store.save();
-    if (!silent) toastRef?.('Đã lưu trang vở!', 'success');
+    if (!silent) toastRef?.(`💾 Đã lưu bổ sung vào trang "${n.title}"!`, 'success');
   };
 
   panel.querySelector('#sd-note-title')?.addEventListener('input', (e) => {
+    if (!activeNoteId) {
+      draftTitle = e.target.value;
+      return;
+    }
     const n = store.state.notes.find((x) => x.id === activeNoteId);
     if (!n) return;
     n.title = e.target.value || 'Trang vở chưa đặt tên';
+    store.save();
+  });
+  panel.querySelector('#sd-note-body')?.addEventListener('input', (e) => {
+    if (!activeNoteId) {
+      draftBody = e.target.value;
+      return;
+    }
+    const n = store.state.notes.find((x) => x.id === activeNoteId);
+    if (!n) return;
+    n.content = e.target.value;
     store.save();
   });
   panel.querySelector('#sd-save-note')?.addEventListener('click', () => {
     saveCurrentNote(false);
     renderStudyDock();
   });
-  panel.querySelector('#sd-note-body')?.addEventListener('blur', () => saveCurrentNote(true));
+  panel.querySelector('#sd-note-body')?.addEventListener('blur', () => {
+    if (activeNoteId) saveCurrentNote(true);
+  });
 }
