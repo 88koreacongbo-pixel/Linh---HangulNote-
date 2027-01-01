@@ -2,7 +2,7 @@
   "name": "HangulNote — Ứng dụng học tiếng Hàn thông minh",
   "short_name": "HangulNote",
   "description": "Ứng dụng học tiếng Hàn toàn diện cho người Việt: Giáo trình Tổng hợp & Seoul, Hán-Hàn, Biến âm tự động, Shadowing phim, Gia sư AI & luyện thi TOPIK.",
-  "start_url": "./index.html?v=30",
+  "start_url": "./index.html?v=31",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

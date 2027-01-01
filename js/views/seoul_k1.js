@@ -1,7 +1,7 @@
 // View: Bài giảng Seoul K1 (Nhúng trực tiếp Video Record & Slide PDF từ Google Sheet + Bài tập ôn tập theo từng buổi)
 
 import { SEOUL_K1_LECTURES, SEOUL_K1_META } from '../seoul_k1_lectures.js';
-import { SEOUL_K1_DEEP_DATA } from '../seoul_k1_summary.js';
+import { SEOUL_K1_DEEP_DATA, SEOUL_K1_VOCAB } from '../seoul_k1_summary.js';
 import { SEOUL_K1_EXERCISES } from '../seoul_k1_exercises.js';
 import { generateVideoSegmentDrillAI, speakKorean, startKoreanRecognition, startAudioRecorderOnly, gradeSentenceAI } from '../ai.js';
 import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
@@ -1109,23 +1109,26 @@ export function renderSeoulK1(container, ctx) {
   });
   document.getElementById('k1-save-summary-note')?.addEventListener('click', () => {
     const sum = deep.summary;
+    const vocabList = SEOUL_K1_VOCAB[lec.id] || [];
     const extra = (personalSummaryNotes[lec.id] || '').trim();
     const content = [
       `📌 ${lec.session}: ${lec.title} (${lec.date})`,
       '',
-      '🎯 TRỌNG TÂM CẦN NHỚ:',
+      ...(vocabList.length ? [
+        '📚 1. TỪ VỰNG TRỌNG TÂM:',
+        ...vocabList.map((v) => `• ${v.kr}: ${v.vi} (${v.cat})`),
+        ''
+      ] : []),
+      '📐 2. NGỮ PHÁP & CÔNG THỨC CHI TIẾT:',
       ...sum.takeaways.map((t) => `• ${t}`),
-      '',
-      '📐 CÔNG THỨC & QUY TẮC:',
       ...sum.formulas.map((f) => `• ${f}`),
       '',
-      '👩‍🏫 ĐIỂM CHÚ Ý CÔ GIÁO NHẤN MẠNH:',
-      ...(sum.teacherNotes || []).map((n) => `• ${n}`),
-      '',
-      '💬 VÍ DỤ VÀNG:',
+      '💬 MẪU CÂU VÀNG:',
       ...sum.goldExamples.map((e) => `• ${e}`),
       '',
-      `⚠️ LƯU Ý TRÁNH SAI: ${sum.traps}`,
+      '⚠️ 3. CÁC PHẦN CẦN CHÚ Ý (CÔ GIÁO NHẤN MẠNH & BẪY HAY SAI):',
+      ...(sum.teacherNotes || []).map((n) => `★ ${n}`),
+      `⚠️ Lỗi hay mắc phải: ${sum.traps}`,
       ...(extra ? ['', '✍️ GHI CHÚ RIÊNG CỦA BẠN:', extra] : [])
     ].join('\n');
     store.addNote({
@@ -1133,7 +1136,7 @@ export function renderSeoulK1(container, ctx) {
       content,
       tag: 'Tóm tắt bài giảng'
     });
-    ctx.showToast(`💾 Đã lưu trọn bộ tóm tắt ${lec.session} vào Kho ghi chú & Vở ghi bài!`, 'success');
+    ctx.showToast(`💾 Đã lưu trọn bộ (Từ vựng + Ngữ pháp + Chú ý) ${lec.session} vào Kho ghi chú!`, 'success');
   });
   container.querySelectorAll('[data-k1-ex-spk]').forEach((b) =>
     b.addEventListener('click', () => speakKorean(b.dataset.k1ExSpk.replace(/\(.*?\)|\[.*?\]/g, ''), 0.88))
@@ -1557,11 +1560,12 @@ function renderGradeReportHTML(lec, report) {
 }
 
 function renderSummaryBoxHTML(lec, sum, personalNote = '') {
+  const vocabList = SEOUL_K1_VOCAB[lec.id] || [];
   return `
-    <div class="p-4 rounded-2xl bg-[#f7ffe0]/85 border-2 border-[#dce8b0] space-y-3">
+    <div class="p-4 rounded-2xl bg-[#f7ffe0]/85 border-2 border-[#dce8b0] space-y-3.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full badge-sage">📋 Tóm tắt đầy đủ + Điểm chú ý cô giáo dạy (Xem lại không cần Video)</span>
+          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full badge-sage">📋 Tóm tắt đầy đủ 3 phần: Từ vựng · Ngữ pháp · Các phần cần chú ý</span>
           <h3 class="font-extrabold text-sm sm:text-base text-[#172b30] mt-1">${lec.session}: ${lec.title}</h3>
         </div>
         <button id="k1-save-summary-note" class="hn-btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
@@ -1569,33 +1573,57 @@ function renderSummaryBoxHTML(lec, sum, personalNote = '') {
         </button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-        <div class="p-3 rounded-xl bg-white border border-[#dce8b0] space-y-1">
-          <div class="font-extrabold text-[#4c6b22]">🎯 Trọng tâm kiến thức</div>
-          ${sum.takeaways.map((t) => `<div class="text-[#2b1d23]">• ${t}</div>`).join('')}
-        </div>
-        <div class="p-3 rounded-xl bg-white border border-[#dce8b0] space-y-1">
-          <div class="font-extrabold text-[#ca6180]">📐 Công thức & Cách chia chi tiết</div>
-          ${sum.formulas.map((f) => `<div class="kr text-[#2b1d23]">• ${f}</div>`).join('')}
-        </div>
-      </div>
-
-      ${sum.teacherNotes?.length ? `
-        <div class="p-3.5 rounded-xl bg-[#e9f6f8] border border-[#9ed3dc] text-xs space-y-1.5">
-          <div class="font-extrabold text-[#165363]">👩‍🏫 Cách dùng & Điểm chú ý cô giáo nhấn mạnh trên lớp</div>
-          ${sum.teacherNotes.map((n) => `<div class="text-[#172b30] leading-relaxed">★ ${n}</div>`).join('')}
+      <!-- 1. TỪ VỰNG TRỌNG TÂM -->
+      ${vocabList.length ? `
+        <div class="p-3.5 rounded-xl bg-white border border-[#dce8b0] space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-extrabold text-[#15535e]">1. 📚 Từ vựng trọng tâm của buổi học (${vocabList.length} từ · Chạm 🔊 để nghe)</div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${vocabList.map((v) => `
+              <button data-k1-ex-spk="${v.kr.split('/')[0].trim()}" class="p-2 rounded-lg bg-[#f9fbfb] hover:bg-[#e9f6f8] border border-[#e1ebea] text-left cursor-pointer transition space-y-0.5">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="kr font-bold text-xs sm:text-sm text-[#172b30]">${v.kr}</span>
+                  <span class="text-[10px] text-[#15535e]">🔊</span>
+                </div>
+                <div class="text-[11px] text-[#607377]">${v.vi}</div>
+                <div class="text-[10px] font-semibold text-[#15535e]/80">${v.cat}</div>
+              </button>
+            `).join('')}
+          </div>
         </div>
       ` : ''}
 
-      <div class="p-3 rounded-xl bg-white border border-[#dce8b0] text-xs space-y-1.5">
-        <div class="font-extrabold text-[#276874]">💬 Mẫu câu & Từ vựng vàng (Chạm để nghe 🔊)</div>
-        <div class="flex flex-wrap gap-1.5">
-          ${sum.goldExamples.map((ex) => `<button data-k1-ex-spk="${ex}" class="px-2.5 py-1 rounded-lg bg-[#e9f6f8] hover:bg-[#d7eff3] text-[#276874] kr font-semibold cursor-pointer">🔊 ${ex}</button>`).join('')}
+      <!-- 2. NGỮ PHÁP & CÔNG THỨC CHI TIẾT -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div class="p-3.5 rounded-xl bg-white border border-[#dce8b0] space-y-1.5">
+          <div class="font-extrabold text-[#4c6b22]">2A. 🎯 Trọng tâm ngữ pháp & kiến thức</div>
+          ${sum.takeaways.map((t) => `<div class="text-[#2b1d23] leading-relaxed">• ${t}</div>`).join('')}
+        </div>
+        <div class="p-3.5 rounded-xl bg-white border border-[#dce8b0] space-y-1.5">
+          <div class="font-extrabold text-[#a43d5d]">2B. 📐 Công thức & Cách chia chi tiết</div>
+          ${sum.formulas.map((f) => `<div class="kr text-[#2b1d23] leading-relaxed">• ${f}</div>`).join('')}
         </div>
       </div>
 
-      <div class="p-2.5 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#9e2c51]">
-        <strong>⚠️ Lỗi hay mắc phải cần tránh:</strong> ${sum.traps}
+      <div class="p-3 rounded-xl bg-white border border-[#dce8b0] text-xs space-y-1.5">
+        <div class="font-extrabold text-[#15535e]">💬 Mẫu câu vàng áp dụng ngữ pháp (Chạm để nghe 🔊)</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${sum.goldExamples.map((ex) => `<button data-k1-ex-spk="${ex}" class="px-2.5 py-1 rounded-lg bg-[#e9f6f8] hover:bg-[#d7eff3] text-[#15535e] kr font-semibold cursor-pointer">🔊 ${ex}</button>`).join('')}
+        </div>
+      </div>
+
+      <!-- 3. CÁC PHẦN CẦN CHÚ Ý -->
+      <div class="p-3.5 rounded-xl bg-[#fdf7e6] border border-[#f0dfa8] text-xs space-y-2">
+        <div class="font-extrabold text-[#7a5508]">3. ⚠️ Các phần cần chú ý (Cô giáo nhấn mạnh & Bẫy hay sai)</div>
+        ${sum.teacherNotes?.length ? `
+          <div class="space-y-1">
+            ${sum.teacherNotes.map((n) => `<div class="text-[#172b30] leading-relaxed">★ ${n}</div>`).join('')}
+          </div>
+        ` : ''}
+        <div class="p-2.5 rounded-lg bg-[#fdebf0] border border-[#f3b6c6] text-[#9e2c51]">
+          <strong>🚨 Lỗi hay mắc phải cần tránh:</strong> ${sum.traps}
+        </div>
       </div>
 
       <div class="space-y-1">
