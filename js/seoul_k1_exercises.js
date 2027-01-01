@@ -1526,6 +1526,39 @@ export const SEOUL_K1_EXERCISES = {
         options: ['[갈 거예요]', '[갈 꺼예요]', '[가 거예요]', '[간 꺼예요]'],
         answer: 1,
         explain: 'Sau định ngữ -(으)ㄹ, chữ 거 thường căng hoá thành [꺼] → [갈 꺼예요].'
+      },
+      {
+        type: 'Trợ từ N + 도 (Slide Vườn Ươm)',
+        q: 'Chọn câu ĐÚNG khi nói "Tôi học vào Thứ Ba. Thứ Sáu cũng học":',
+        options: ['금요일를도 배워요.', '금요일에도 배워요.', '금요일은도 배워요.', '금요일이도 배워요.'],
+        answer: 1,
+        explain: '도 thay thế 은/는, 이/가, 을/를 nhưng DÙNG CÙNG ĐƯỢC với 에, 에서 → 에도 (vào thứ Sáu cũng...).'
+      },
+      {
+        type: 'Trợ từ N + 만 (Slide Vườn Ươm)',
+        q: 'Câu "저만 고기를 먹어요." khác với "저는 고기만 먹어요." ở điểm nào?',
+        options: [
+          '"저만..." = Chỉ mình tôi ăn thịt; "고기만..." = Tôi chỉ ăn mỗi thịt',
+          'Hai câu hoàn toàn giống nghĩa nhau',
+          '"저만..." sai ngữ pháp vì thiếu 는',
+          '"고기만..." nghĩa là tôi không ăn thịt'
+        ],
+        answer: 0,
+        explain: '만 gắn sau danh từ nào thì giới hạn danh từ đó: 저만 (chỉ mình tôi) vs 고기만 (chỉ mỗi thịt).'
+      },
+      {
+        type: 'Trợ từ N + 에만 (Slide Vườn Ươm)',
+        q: 'Hoàn thành câu "Bạn tôi chỉ dọn dẹp vào Chủ nhật": 제 친구는 일요일____ 청소해요.',
+        options: ['에', '에만', '을만', '는만'],
+        answer: 1,
+        explain: '만 kết hợp trực tiếp sau 에 thành 에만 (chỉ vào...).'
+      },
+      {
+        type: 'Từ vựng hoạt động cuối tuần (Slide)',
+        q: 'Cặp từ nào sau đây có nghĩa là "đi dạo" và "leo núi"?',
+        options: ['청소하다 · 빨래하다', '산책하다 · 등산하다', '쇼핑하다 · 사진을 찍다', '노래방에 가다 · 약속이 있다'],
+        answer: 1,
+        explain: '산책하다 = đi dạo, 등산하다 = leo núi (Slide 11 Vườn Ươm Buổi 10).'
       }
     ],
     reading: {

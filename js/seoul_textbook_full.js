@@ -376,7 +376,17 @@ export const SEOUL_FULL_TEXTBOOK = {
         title: '2. Tiểu từ thời gian 에 (Ngoại lệ không dùng 에)',
         desc: 'Gắn 에 sau thứ/ngày/giờ (토요일에, 5월 5일에). TUYỆT ĐỐI KHÔNG gắn 에 sau 어제, 오늘, 내일, 지금, 언제!',
         examples: [
-          { kr: '내일 도서관에서 공부할 거예요.', vi: 'Ngày mai tôi sẽ học ở thư viện.' }
+          { kr: '내일 도서관에서 공부할 거예요.', vi: 'Ngày mai tôi sẽ học ở thư viện.' },
+          { kr: '화요일하고 금요일에 한국어를 배워요.', vi: 'Tôi học tiếng Hàn vào Thứ Ba và Thứ Sáu.' }
+        ]
+      },
+      {
+        title: '3. Trợ từ N + 도 (Cũng, cả) & N + 만 (Chỉ, mỗi) — Slide Vườn Ươm',
+        desc: '도 (cũng) và 만 (chỉ) THAY THẾ 은/는, 이/가, 을/를 (không dùng chung), nhưng DÙNG CÙNG ĐƯỢC với 에, 에서 → 에도, 에서도, 에만, 에서만.',
+        examples: [
+          { kr: '저는 사과를 먹어요. 바나나도 먹어요.', vi: 'Tôi ăn táo. Cũng ăn cả chuối nữa.' },
+          { kr: '화요일에 배워요. 금요일에도 배워요.', vi: 'Tôi học vào Thứ Ba. Thứ Sáu cũng học.' },
+          { kr: '제 친구는 일요일에만 청소해요.', vi: 'Bạn tôi chỉ dọn dẹp vào Chủ nhật.' }
         ]
       }
     ],

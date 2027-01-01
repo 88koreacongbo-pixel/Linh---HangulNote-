@@ -41,6 +41,7 @@ let writeFreeShowSample = {}; // { [`${lecId}-${fi}`]: bool }
 let showGradeReport = {}; // { [lecId]: bool }
 let personalSummaryNotes = {}; // { [lecId]: string }
 let sessionLocalVideo = {}; // { [lecId]: blobUrl }
+let sessionLocalSlide = {}; // { [lecId]: blobUrl }
 
 function esc(s) {
   return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -373,11 +374,16 @@ export function renderSeoulK1(container, ctx) {
   const reading = ex.reading;
   const writing = ex.writing;
   const report = computeSessionGradeReport(lec, ex);
-  const readyCount = SEOUL_K1_LECTURES.filter((x) => x.videoEmbed || x.slideEmbed).length;
   const customMap = store.state.settings.seoulCustomVideos || {};
   const customRawUrl = customMap[lec.id] || '';
   const customEmbed = customRawUrl ? toEmbedVideoUrl(customRawUrl) : '';
   const localBlob = sessionLocalVideo[lec.id] || '';
+  const customSlideMap = store.state.settings.seoulCustomSlides || {};
+  const customSlideRawUrl = customSlideMap[lec.id] || '';
+  const customSlideEmbed = customSlideRawUrl ? toEmbedVideoUrl(customSlideRawUrl) : '';
+  const localSlideBlob = sessionLocalSlide[lec.id] || '';
+  const effectiveSlideEmbed = localSlideBlob || customSlideEmbed || lec.slideEmbed || '';
+  const readyCount = SEOUL_K1_LECTURES.filter((x) => x.slideEmbed || customSlideMap[x.id] || sessionLocalSlide[x.id]).length;
   const allNotes = store.state.notes || [];
   if (!k1ActiveNoteId || !allNotes.some((n) => n.id === k1ActiveNoteId)) {
     k1ActiveNoteId = allNotes[0]?.id || null;
@@ -391,28 +397,29 @@ export function renderSeoulK1(container, ctx) {
         <div class="flex items-center justify-between gap-2">
           <div>
             <div class="text-xs font-extrabold text-[#15535e] uppercase">Khóa Tiếng Hàn K1 (Seoul)</div>
-            <div class="text-[11px] text-[#607377]">Đã có dữ liệu: <strong>${readyCount}/${SEOUL_K1_LECTURES.length}</strong> buổi</div>
+            <div class="text-[11px] text-[#607377]">Slide Vườn Ươm: <strong>${readyCount}/${SEOUL_K1_LECTURES.length}</strong> buổi</div>
           </div>
           <a href="${VUONUOM_COURSE_URL}" target="_blank" rel="noopener" class="hn-btn-primary px-2.5 py-1 text-[11px]" title="Mở khoá học trên Vườn Ươm Khu Phố">🎓 Vườn Ươm</a>
         </div>
 
         <div class="p-2.5 rounded-xl bg-[#e9f6f8] border border-[#9ed3dc] text-[11px] text-[#165363] space-y-1">
-          <div class="font-bold">🎓 Nguồn video chính thức: Vườn Ươm Khu Phố (Khóa 66)</div>
-          <div>Hỗ trợ xem <strong>Vườn Ươm + Slide PDF + Vở ghi</strong> ngay trong cùng 1 màn hình, kèm nút <strong>📌 Ghim video</strong> tiện học trên điện thoại!</div>
+          <div class="font-bold">🎓 Nguồn video & slide: Vườn Ươm Khu Phố (Khóa 66)</div>
+          <div>Tách rõ <strong>📄 Slide Vườn Ươm</strong> và <strong>📘 Sách Seoul theo bài</strong>, kèm <strong>Vở ghi</strong> và nút <strong>📌 Ghim video</strong>!</div>
         </div>
 
         <div class="space-y-1.5 max-h-[65vh] overflow-y-auto pr-1">
           ${SEOUL_K1_LECTURES.map((item) => {
             const active = item.id === lec.id;
-            const hasMedia = Boolean(item.videoEmbed || item.slideEmbed || customMap[item.id]);
+            const hasSlide = Boolean(item.slideEmbed || customSlideMap[item.id] || sessionLocalSlide[item.id]);
+            const hasBook = Boolean(item.bookEmbed);
             return `
               <button data-k1-id="${item.id}" class="w-full text-left p-3 rounded-xl border cursor-pointer transition ${
                 active ? 'bg-[#e7f2f3] border-[#15535e] shadow-xs' : 'bg-white border-[#e1ebea] hover:bg-[#f9fbfb]'
-              } ${!hasMedia ? 'opacity-75' : ''}">
+              }">
                 <div class="flex items-center justify-between gap-1.5">
                   <span class="text-xs font-extrabold text-[#15535e]">${item.session}</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${hasMedia ? 'badge-sage' : 'badge-amber'}">
-                    ${customMap[item.id] ? '✓ Video riêng' : hasMedia ? '🎬 Video + Slide' : `⏳ ${item.date}`}
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${hasSlide ? 'badge-sage' : hasBook ? 'badge-teal' : 'badge-amber'}">
+                    ${hasSlide ? '📄 Slide Vườn Ươm' : hasBook ? '📘 Sách + Tóm tắt' : `⏳ ${item.date}`}
                   </span>
                 </div>
                 <div class="font-bold text-xs sm:text-sm text-[#172b30] mt-1">${item.title}</div>
@@ -452,9 +459,10 @@ export function renderSeoulK1(container, ctx) {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap gap-1.5">
               <button data-k1-mode="vuonuom_slide" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'vuonuom_slide' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎓 Vườn Ươm + 📄 Slide</button>
+              <button data-k1-mode="slide" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'slide' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">📄 Slide Vườn Ươm</button>
+              ${lec.bookEmbed ? `<button data-k1-mode="book" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'book' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">📘 Sách Seoul (theo bài)</button>` : ''}
               <button data-k1-mode="vuonuom" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'vuonuom' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎓 Chỉ Vườn Ươm</button>
               <button data-k1-mode="both" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'both' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">🎬 Video riêng + 📄 Slide</button>
-              <button data-k1-mode="slide" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${viewMode === 'slide' ? 'bg-[#15535e] text-white' : 'hn-btn-outline'}">📄 Chỉ Slide</button>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
               <div class="inline-flex items-center rounded-lg border border-[#e1ebea] bg-white overflow-hidden">
@@ -509,14 +517,49 @@ export function renderSeoulK1(container, ctx) {
               `
             ) : ''}
 
-            ${(viewMode === 'vuonuom_slide' || viewMode === 'both' || viewMode === 'slide') && lec.slideEmbed ? `
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <div class="text-xs font-bold text-[#15535e]">📄 Slide bài giảng — ${lec.session}</div>
-                  ${lec.slideUrl ? `<a href="${lec.slideUrl}" target="_blank" rel="noopener" class="text-[11px] text-[#607377] font-semibold hover:underline">↗️ Mở Slide toàn màn hình</a>` : ''}
+            ${(viewMode === 'vuonuom_slide' || viewMode === 'both' || viewMode === 'slide') ? (
+              effectiveSlideEmbed ? `
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-[#15535e]">📄 Slide bài giảng Vườn Ươm — ${lec.session}</div>
+                    <div class="flex items-center gap-2">
+                      ${lec.bookEmbed ? `<button id="k1-switch-to-book" class="text-[11px] text-[#15535e] font-semibold hover:underline cursor-pointer">📘 Xem Sách Seoul bài này</button>` : ''}
+                      <a href="${localSlideBlob || customSlideRawUrl || lec.slideUrl || effectiveSlideEmbed}" target="_blank" rel="noopener" class="text-[11px] text-[#607377] font-semibold hover:underline">↗️ Mở Slide toàn màn hình</a>
+                    </div>
+                  </div>
+                  <div class="h-[400px] sm:h-[480px] rounded-2xl overflow-hidden border border-[#e1ebea] bg-[#fdfbf7] shadow-sm">
+                    <iframe class="w-full h-full" loading="lazy" src="${effectiveSlideEmbed}" allow="autoplay"></iframe>
+                  </div>
                 </div>
-                <div class="h-[380px] sm:h-[440px] rounded-2xl overflow-hidden border border-[#e1ebea] bg-[#fdfbf7] shadow-sm">
-                  <iframe class="w-full h-full" loading="lazy" src="${lec.slideEmbed}" allow="autoplay"></iframe>
+              ` : `
+                <div class="p-4 rounded-2xl bg-[#fdfbf7] border border-dashed border-[#c7d6d5] space-y-3">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div class="text-xs font-extrabold text-[#15535e]">📄 Slide bài giảng Vườn Ươm — ${lec.session}</div>
+                      <p class="text-xs text-[#607377] mt-1">Slide Vườn Ươm của <strong>${lec.session}</strong> nằm trong cổng Vườn Ươm (chưa có file PDF tách sẵn). Bạn có thể tải PDF từ Vườn Ươm rồi mở ngay tại đây, hoặc dán link Drive Slide Vườn Ươm:</p>
+                    </div>
+                    ${lec.bookEmbed ? `<button id="k1-switch-to-book" class="hn-btn-soft px-3 py-1.5 text-xs font-bold cursor-pointer shrink-0">📘 Xem Sách Seoul bài này</button>` : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">
+                      📁 Chọn PDF Slide Vườn Ươm từ máy
+                      <input id="k1-local-slide" type="file" accept="application/pdf" class="hidden" />
+                    </label>
+                    <input id="k1-custom-slide-url" type="text" value="${esc(customSlideRawUrl)}" placeholder="Hoặc dán link Drive Slide Vườn Ươm của ${lec.session}..." class="flex-1 min-w-[200px] px-3 py-1.5 text-xs border border-[#e1ebea] rounded-xl bg-white" />
+                    <button id="k1-save-custom-slide" class="hn-btn-outline px-3 py-1.5 text-xs font-bold cursor-pointer">Lưu link Slide</button>
+                  </div>
+                </div>
+              `
+            ) : ''}
+
+            ${viewMode === 'book' && lec.bookEmbed ? `
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs font-bold text-[#15535e]">📘 Sách Giáo trình Seoul+ (Cắt riêng theo bài) — ${lec.title}</div>
+                  <a href="${lec.bookEmbed.replace('/preview', '/view')}" target="_blank" rel="noopener" class="text-[11px] text-[#607377] font-semibold hover:underline">↗️ Mở Sách toàn màn hình</a>
+                </div>
+                <div class="h-[420px] sm:h-[500px] rounded-2xl overflow-hidden border border-[#e1ebea] bg-[#fdfbf7] shadow-sm">
+                  <iframe class="w-full h-full" loading="lazy" src="${lec.bookEmbed}" allow="autoplay"></iframe>
                 </div>
               </div>
             ` : ''}
@@ -1012,6 +1055,26 @@ export function renderSeoulK1(container, ctx) {
     sessionLocalVideo[lec.id] = URL.createObjectURL(file);
     viewMode = 'video';
     ctx.showToast(`Đã tải video "${file.name}" cho ${lec.session}!`, 'success');
+    renderSeoulK1(container, ctx);
+  });
+  document.getElementById('k1-switch-to-book')?.addEventListener('click', () => {
+    viewMode = 'book';
+    renderSeoulK1(container, ctx);
+  });
+  document.getElementById('k1-save-custom-slide')?.addEventListener('click', () => {
+    const val = document.getElementById('k1-custom-slide-url')?.value.trim() || '';
+    const map = { ...(store.state.settings.seoulCustomSlides || {}) };
+    if (val) map[lec.id] = val;
+    else delete map[lec.id];
+    store.updateSettings({ seoulCustomSlides: map });
+    ctx.showToast(val ? `Đã lưu link Slide Vườn Ươm cho ${lec.session}!` : `Đã xoá link Slide riêng của ${lec.session}.`, 'success');
+    renderSeoulK1(container, ctx);
+  });
+  document.getElementById('k1-local-slide')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    sessionLocalSlide[lec.id] = URL.createObjectURL(file);
+    ctx.showToast(`Đã mở Slide Vườn Ươm "${file.name}" cho ${lec.session}!`, 'success');
     renderSeoulK1(container, ctx);
   });
   container.querySelectorAll('[data-speak-word]').forEach((b) =>

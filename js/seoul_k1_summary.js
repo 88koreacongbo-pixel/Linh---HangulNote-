@@ -307,22 +307,30 @@ export const SEOUL_K1_DEEP_DATA = {
   'k1-b10': {
     summary: {
       takeaways: [
-        '7 thứ trong tuần: 월요일(T2), 화요일(T3), 수요일(T4), 목요일(T5), 금요일(T6), 토요일(T7), 일요일(CN).',
-        'Ngày tháng dùng số Hán-Hàn: ~년 (năm) · ~월 (tháng) · ~일 (ngày).',
-        'Thì tương lai / dự định: V + -(으)ㄹ 거예요 (Sẽ làm gì đó).'
+        'Ngày tháng & thứ theo thứ tự giảm dần (lớn → nhỏ): 년 (năm) → 월 (tháng) → 일 (ngày) → 요일 (thứ). VD: 2026년 12월 29일 화요일.',
+        '7 thứ (Hán-Việt dễ nhớ): 월(Nguyệt·T2), 화(Hoả·T3), 수(Thuỷ·T4), 목(Mộc·T5), 금(Kim·T6), 토(Thổ·T7), 일(Nhật·CN) + 평일 (ngày thường) / 주말 (cuối tuần).',
+        '4 ngữ pháp trọng tâm trên Slide Vườn Ươm Buổi 10: (1) N(thời gian)+에 (vào/lúc), (2) N+도 (cũng, cả), (3) N+만 (chỉ, mỗi), (4) V-(으)ㄹ 거예요 (sẽ làm gì).'
       ],
       formulas: [
-        'Gốc không patchim hoặc patchim ㄹ → + ㄹ 거예요 (가다→갈 거예요, 만들다→만들 거예요).',
-        'Gốc có patchim → + 을 거예요 (먹다→먹을 거예요, 읽다→읽을 거예요).',
-        'Mốc thời gian + 에 (토요일에, 5월 5일에).'
+        '1. N(thời gian) + 에 (Vào/lúc): 토요일에 친구를 만나요. Hỏi: 몇 월이에요? [며둴] · 며칠이에요? · 무슨 요일이에요? · 언제 ~?',
+        '2. N + 도 (Cũng, cả): Thay thế 은/는, 이/가, 을/를 (바나나도 먹어요); dùng CÙNG 에/에서 → 에도, 에서도 (금요일에도 배워요).',
+        '3. N + 만 (Chỉ, mỗi): Thay thế 은/는, 이/가, 을/를 (저만 고기를 먹어요 / 고기만 먹어요); dùng CÙNG 에/에서 → 에만, 에서만 (화요일에만 배워요).',
+        '4. V-(으)ㄹ 거예요 (Thì tương lai - sẽ): Có patchim + 을 거예요 (먹을 거예요, 읽을 거예요); không patchim / patchim ㄹ + ㄹ 거예요 (갈 거예요, 쉴 거예요, 배울 거예요).'
       ],
       teacherNotes: [
-        'Cô giáo nhắc đi nhắc lại 2 ngoại lệ tháng BẮT BUỘC nhớ: 6월 đọc [유월] (không đọc 육월), 10월 đọc [시월] (không đọc 십월)!',
-        'Các từ chỉ thời gian tương đối KHÔNG BAO GIỜ gắn 에: 어제 (hôm qua), 오늘 (hôm nay), 내일 (ngày mai), 모레 (ngày kia), 지금 (bây giờ), 언제 (khi nào).',
-        'Phát âm căng hoá của -(으)ㄹ 거예요: thường đọc căng là [-ㄹ 꺼예요] (갈 거예요 → [갈 꺼예요]).'
+        '2 ngoại lệ tháng BẮT BUỘC nhớ: 6월 đọc [유월] (không phải 육월), 10월 đọc [시월] (không phải 십월); 몇 월 đọc nối âm [며둴].',
+        'KHÔNG dùng 에 với: 오늘 (hôm nay), 내일 (ngày mai), 어제 (hôm qua), 지금 (bây giờ), 언제 (khi nào).',
+        'Các từ 아침, 점심, 저녁 ngoài chỉ buổi còn dùng chỉ 3 bữa ăn chính trong ngày: 아침을 먹어요 (ăn sáng).',
+        'Phát âm -(으)ㄹ 거예요: 거예요 đọc căng thành [꺼예요] (갈 거예요 → [갈 꺼예요]).',
+        'Phân biệt vị trí 만: 저만 고기를 먹어요 (Chỉ mình tôi ăn thịt) vs 저는 고기만 먹어요 (Tôi chỉ ăn mỗi thịt)!'
       ],
-      goldExamples: ['토요일에 친구와 영화를 볼 거예요.', '내일 도서관에서 한국어를 공부할 거예요.', '제 생일은 유월(6월) 십오일이에요.'],
-      traps: 'Lỗi kinh điển hay mất điểm TOPIK: viết "오늘에 친구를 만날 거예요" (X) → bỏ 에 thành "오늘 친구를 만날 거예요" (O)!'
+      goldExamples: [
+        '오늘은 2026년 12월 29일 화요일이에요.',
+        '화요일에 배워요. 금요일에도 배워요.',
+        '제 친구는 일요일에만 청소해요.',
+        '내일 중국어를 배울 거예요. / 새해에 차를 살 거예요.'
+      ],
+      traps: 'Bẫy hay sai trên Slide Vườn Ươm: (1) Dùng 오늘에 (X) → 오늘 (O); (2) Viết cả 은/는/을/를 chung với 도/만 như 바나나를도 (X) → 바나나도 (O), nhưng 에/에서 thì GIỮ nguyên thành 에도, 에서도, 에만, 에서만!'
     },
     reading: {
       kr: '이번 주 금요일은 제 생일이에요. 그래서 토요일에 친구들과 같이 식당에서 저녁을 먹을 거예요. 일요일에는 집에서 푹 쉴 거예요.',
@@ -333,9 +341,9 @@ export const SEOUL_K1_DEEP_DATA = {
       explain: '"토요일에 친구들과 같이 식당에서 저녁을 먹을 거예요."'
     },
     writing: {
-      translateVi: 'Dịch sang tiếng Hàn: "Ngày mai tôi sẽ học tiếng Hàn ở thư viện."',
-      expectedKr: '내일 도서관에서 한국어를 공부할 거예요.',
-      promptFree: 'Viết 2–3 câu kể kế hoạch cuối tuần này của bạn dùng thì tương lai -(으)ㄹ 거예요.'
+      translateVi: 'Dịch sang tiếng Hàn: "Ngày mai tôi sẽ học tiếng Trung."',
+      expectedKr: '내일 중국어를 배울 거예요.',
+      promptFree: 'Viết 2–3 câu kể kế hoạch cuối tuần này dùng N+에, N+도 / N+만 và thì tương lai -(으)ㄹ 거예요.'
     }
   },
   'k1-b11': {
@@ -773,14 +781,25 @@ export const SEOUL_K1_VOCAB = {
     { kr: '얼마예요?', vi: 'Bao nhiêu tiền?', cat: 'Hỏi giá' }
   ],
   'k1-b10': [
-    { kr: '월·화·수·목·금·토·일', vi: 'Thứ 2 → Chủ nhật', cat: 'Thứ' },
-    { kr: '유월(6월) / 시월(10월)', vi: 'Tháng 6 / Tháng 10', cat: 'Ngoại lệ tháng' },
-    { kr: '오늘 / 내일 / 어제', vi: 'Hôm nay / Mai / Hôm qua', cat: 'Thời gian' },
-    { kr: '주말', vi: 'Cuối tuần', cat: 'Thời gian' },
-    { kr: '생일', vi: 'Sinh nhật', cat: 'Ngày lễ' },
-    { kr: '만나다', vi: 'Gặp gỡ', cat: 'Động từ' },
-    { kr: '쉬다', vi: 'Nghỉ ngơi', cat: 'Động từ' },
-    { kr: '영화를 보다', vi: 'Xem phim', cat: 'Hoạt động' }
+    { kr: '월·화·수·목·금·토·일', vi: 'Thứ 2 → Chủ nhật (Nguyệt·Hoả·Thuỷ·Mộc·Kim·Thổ·Nhật)', cat: 'Thứ' },
+    { kr: '유월(6월) / 시월(10월)', vi: 'Tháng 6 / Tháng 10 (Ngoại lệ)', cat: 'Ngoại lệ tháng' },
+    { kr: '평일 / 주말', vi: 'Ngày thường / Cuối tuần', cat: 'Thời gian' },
+    { kr: '지난주 / 이번 주 / 다음 주', vi: 'Tuần trước / Tuần này / Tuần sau', cat: 'Thời gian' },
+    { kr: '어제 / 오늘 / 내일', vi: 'Hôm qua / Hôm nay / Ngày mai', cat: 'Thời gian' },
+    { kr: '아침 / 점심 / 오후 / 저녁', vi: 'Sáng / Trưa / Chiều / Tối (cũng là bữa ăn)', cat: 'Buổi & Bữa ăn' },
+    { kr: '언제 / 새해', vi: 'Khi nào / Năm mới', cat: 'Thời gian' },
+    { kr: '산책하다', vi: 'Đi dạo', cat: 'Hoạt động cuối tuần' },
+    { kr: '등산하다', vi: 'Leo núi', cat: 'Hoạt động cuối tuần' },
+    { kr: '청소하다', vi: 'Dọn dẹp', cat: 'Hoạt động cuối tuần' },
+    { kr: '빨래하다', vi: 'Giặt quần áo', cat: 'Hoạt động cuối tuần' },
+    { kr: '노래방에 가다', vi: 'Đi karaoke', cat: 'Hoạt động cuối tuần' },
+    { kr: '쇼핑하다', vi: 'Mua sắm', cat: 'Hoạt động cuối tuần' },
+    { kr: '사진을 찍다', vi: 'Chụp ảnh', cat: 'Hoạt động cuối tuần' },
+    { kr: '약속 (약속이 있다)', vi: 'Cuộc hẹn (có hẹn)', cat: 'Slide Vườn Ươm' },
+    { kr: '모두 / 항상 / 보통 / 같이', vi: 'Tất cả / Luôn luôn / Thường / Cùng nhau', cat: 'Slide Vườn Ươm' },
+    { kr: '그리고 / 그런데', vi: 'Và / Nhưng mà', cat: 'Liên từ' },
+    { kr: '고향 / 제주도 / 바다', vi: 'Quê hương / Đảo Jeju / Biển', cat: 'Slide Vườn Ươm' },
+    { kr: '중국어 / 차를 사다', vi: 'Tiếng Trung / Mua xe', cat: 'Slide Vườn Ươm' }
   ],
   'k1-b11': [
     { kr: '일어나다', vi: 'Thức dậy', cat: 'Động từ' },
