@@ -1546,7 +1546,10 @@ function renderLessonsGrid(el, lessons, ctx) {
                 <button data-go-checkpoint="${l.group}" class="w-full hn-btn-soft py-2 text-xs cursor-pointer">Làm Checkpoint mở khoá →</button>
               ` : `
                 <button data-open-slides="${l.id}" class="flex-1 hn-btn-primary py-2 text-xs cursor-pointer">📖 Học 7 phần sách</button>
-                <button data-lesson-test="${l.id}" class="hn-btn-soft px-2.5 py-2 text-xs cursor-pointer">📝 Test</button>
+                ${(() => {
+                  const rec = store.getLessonTestRecord(l.id);
+                  return `<button data-lesson-test="${l.id}" class="${rec?.submitted ? 'badge-sage font-bold' : 'hn-btn-soft'} px-2.5 py-2 rounded-xl text-xs cursor-pointer">${rec?.submitted ? `📝 ✓ ${rec.score}/${rec.total}` : '📝 Test'}</button>`;
+                })()}
                 <button data-mark-done="${l.id}" class="hn-btn-outline px-2 py-2 text-xs cursor-pointer">${isDone ? '✓' : 'Xong'}</button>
               `}
             </div>

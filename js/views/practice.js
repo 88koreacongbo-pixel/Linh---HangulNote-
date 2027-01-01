@@ -23,6 +23,7 @@ let lessonReadPick = null;
 let lessonRewriteText = '';
 let lessonRewriteEval = null;
 let lessonTestSubmitted = false;
+let lessonLockedCorrect = { quiz: {}, fill: {}, read: false };
 let lessonRewriteLoading = false;
 let lessonMicActive = false;
 let lessonMicHandle = null;
@@ -68,8 +69,6 @@ export function renderPractice(container, ctx) {
     if (ctx.params.lessonId) {
       selectedTestLessonId = ctx.params.lessonId;
       lessonQuiz = null;
-      lessonTestSubmitted = false;
-      lessonRewriteEval = null;
     }
     ctx.params.tab = null;
   }
@@ -283,57 +282,115 @@ function renderLessonTestTab(el, container, ctx) {
   const lesson = allLessons.find((l) => l.id === selectedTestLessonId) || SEOUL_LESSON_LIST[0] || allLessons[0];
   selectedTestLessonId = lesson.id;
 
+  // Load saved test record for this lesson if available (never wipe already-done tests!)
   if (!lessonQuiz || lessonQuiz._lessonId !== lesson.id) {
-    const built = buildLessonSpecificTest(lesson);
-    lessonQuiz = built.mcqs;
-    lessonQuiz._lessonId = lesson.id;
-    lessonQuiz._reading = built.reading;
-    lessonQuiz._wbPages = built.wbPages;
-    lessonFillItems = built.fills;
-    lessonQuizAnswers = {};
-    lessonFillAnswers = {};
-    lessonReadPick = null;
-    lessonTestSubmitted = false;
-    lessonRewriteEval = null;
+    const saved = store.getLessonTestRecord(lesson.id);
+    if (saved && Array.isArray(saved.mcqs) && saved.mcqs.length) {
+      lessonQuiz = [...saved.mcqs];
+      lessonQuiz._lessonId = lesson.id;
+      lessonQuiz._reading = saved.reading;
+      lessonQuiz._wbPages = saved.wbPages || '';
+      lessonFillItems = saved.fills || [];
+      lessonQuizAnswers = { ...(saved.quizAnswers || {}) };
+      lessonFillAnswers = { ...(saved.fillAnswers || {}) };
+      lessonReadPick = saved.readPick ?? null;
+      lessonRewriteText = saved.rewriteText || '';
+      lessonRewriteEval = saved.rewriteEval || null;
+      lessonTestSubmitted = Boolean(saved.submitted);
+      lessonLockedCorrect = saved.lockedCorrect
+        ? { quiz: { ...(saved.lockedCorrect.quiz || {}) }, fill: { ...(saved.lockedCorrect.fill || {}) }, read: Boolean(saved.lockedCorrect.read) }
+        : { quiz: {}, fill: {}, read: false };
+    } else {
+      const built = buildLessonSpecificTest(lesson);
+      lessonQuiz = built.mcqs;
+      lessonQuiz._lessonId = lesson.id;
+      lessonQuiz._reading = built.reading;
+      lessonQuiz._wbPages = built.wbPages;
+      lessonFillItems = built.fills;
+      lessonQuizAnswers = {};
+      lessonFillAnswers = {};
+      lessonReadPick = null;
+      lessonRewriteText = '';
+      lessonRewriteEval = null;
+      lessonTestSubmitted = false;
+      lessonLockedCorrect = { quiz: {}, fill: {}, read: false };
+    }
   }
   const reading = lessonQuiz._reading || LESSON_READING_TESTS[lesson.id] || LESSON_READING_TESTS.default;
   const totalAutoGradable = lessonQuiz.length + lessonFillItems.length + 1;
 
-  let correctCount = 0;
-  if (lessonTestSubmitted) {
-    lessonQuiz.forEach((q, i) => { if (lessonQuizAnswers[i] === q.answer) correctCount += 1; });
-    lessonFillItems.forEach((f, i) => { if ((lessonFillAnswers[i] || '').trim() === f.answer) correctCount += 1; });
-    if (lessonReadPick === reading.answer) correctCount += 1;
-  }
+  const computeScore = () => {
+    let ok = 0;
+    lessonQuiz.forEach((q, i) => { if (lessonQuizAnswers[i] === q.answer) ok += 1; });
+    lessonFillItems.forEach((f, i) => { if ((lessonFillAnswers[i] || '').trim() === f.answer) ok += 1; });
+    if (lessonReadPick === reading.answer) ok += 1;
+    return ok;
+  };
+
+  const persistLessonTest = () => {
+    store.saveLessonTestRecord(lesson.id, {
+      mcqs: [...lessonQuiz],
+      fills: lessonFillItems,
+      reading,
+      wbPages: lessonQuiz._wbPages || '',
+      quizAnswers: { ...lessonQuizAnswers },
+      fillAnswers: { ...lessonFillAnswers },
+      readPick: lessonReadPick,
+      rewriteText: lessonRewriteText,
+      rewriteEval: lessonRewriteEval,
+      submitted: lessonTestSubmitted,
+      lockedCorrect: lessonLockedCorrect,
+      score: computeScore(),
+      total: totalAutoGradable
+    });
+  };
+
+  const correctCount = lessonTestSubmitted ? computeScore() : 0;
+  const wrongCount = lessonTestSubmitted ? (totalAutoGradable - correctCount) : 0;
+  const savedMeta = store.getLessonTestRecord(lesson.id);
+
+  const fmtOptLabel = (l) => {
+    const r = store.getLessonTestRecord(l.id);
+    if (r?.submitted) return `${l.title} · ✓ Đã làm (${r.score}/${r.total})`;
+    if (r) return `${l.title} · ⏳ Đang làm dở`;
+    return l.title;
+  };
 
   el.innerHTML = `
     <div class="hn-card p-5 space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e1ebea]">
         <div>
-          <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">Đề kiểm tra cuối bài · 4 phần (${totalAutoGradable + 1} câu bám sát Slide & Workbook)</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">Đề kiểm tra cuối bài · 4 phần (${totalAutoGradable + 1} câu bám sát Slide & Workbook)</span>
+            ${savedMeta?.submitted ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-sage">✓ Đã lưu (${savedMeta.score}/${savedMeta.total} · ${savedMeta.updatedAt || ''})</span>` : ''}
+          </div>
           <h2 class="font-extrabold text-base text-[#172b30] mt-1">${lesson.title}</h2>
           <p class="text-xs text-[#607377]">
-            ${lesson.source}${lessonQuiz._wbPages ? ` · ${lessonQuiz._wbPages}` : ''} — Gồm: 1. Trắc nghiệm (${lessonQuiz.length} câu) · 2. Điền Workbook & Hội thoại (${lessonFillItems.length} câu) · 3. Đọc hiểu · 4. Tự viết/Nói.
+            ${lesson.source}${lessonQuiz._wbPages ? ` · ${lessonQuiz._wbPages}` : ''} — Tự động lưu tiến độ. Chấm xong bạn chỉ cần <strong>sửa câu sai</strong>, không cần làm lại từ đầu!
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <select id="lt-select-lesson" class="px-3 py-1.5 text-xs font-semibold border border-[#e1ebea] rounded-xl bg-white max-w-[260px]">
+          <select id="lt-select-lesson" class="px-3 py-1.5 text-xs font-semibold border border-[#e1ebea] rounded-xl bg-white max-w-[270px]">
             <optgroup label="🏛️ Giáo trình Seoul (1A–1B · 16 bài)">
-              ${SEOUL_LESSON_LIST.map((l) => `<option value="${l.id}" ${l.id === lesson.id ? 'selected' : ''}>${l.title}</option>`).join('')}
+              ${SEOUL_LESSON_LIST.map((l) => `<option value="${l.id}" ${l.id === lesson.id ? 'selected' : ''}>${fmtOptLabel(l)}</option>`).join('')}
             </optgroup>
             <optgroup label="📘 Tiếng Hàn Tổng hợp (Q1–Q6)">
-              ${tonghopLessons.map((l) => `<option value="${l.id}" ${l.id === lesson.id ? 'selected' : ''}>${l.title}</option>`).join('')}
+              ${tonghopLessons.map((l) => `<option value="${l.id}" ${l.id === lesson.id ? 'selected' : ''}>${fmtOptLabel(l)}</option>`).join('')}
             </optgroup>
           </select>
-          <button id="lt-new-btn" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">🔄 Xáo lại đề</button>
+          <button id="lt-reset-all-btn" class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer" title="Xoá bài đã lưu và tạo đề mới hoàn toàn">🔁 Làm lại hết từ đầu</button>
         </div>
       </div>
 
       ${lessonTestSubmitted ? `
-        <div class="p-4 rounded-xl border-2 ${correctCount / totalAutoGradable >= 0.8 ? 'bg-[#edf7f1] border-[#b6dfc6] text-[#1c6b45]' : 'bg-[#fdf7e6] border-[#f0dfa8] text-[#7a5508]'} flex flex-wrap items-center justify-between gap-2">
+        <div class="p-4 rounded-xl border-2 ${wrongCount === 0 ? 'bg-[#edf7f1] border-[#b6dfc6] text-[#1c6b45]' : 'bg-[#fdf7e6] border-[#f0dfa8] text-[#7a5508]'} flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="font-extrabold text-sm sm:text-base">📊 Kết quả bài test: Đúng ${correctCount} / ${totalAutoGradable} câu (${Math.round((correctCount / totalAutoGradable) * 100)}%)</div>
-            <div class="text-xs opacity-90">Các câu làm sai đã tự động lưu vào <strong>Kho ghi chú & Lỗi sai</strong> để ôn lại.</div>
+            <div class="font-extrabold text-sm sm:text-base">
+              ${wrongCount === 0 ? `🏆 Hoàn hảo! Đúng ${correctCount} / ${totalAutoGradable} câu (100%) — Đã lưu!` : `📊 Kết quả: Đúng ${correctCount} / ${totalAutoGradable} câu (${Math.round((correctCount / totalAutoGradable) * 100)}%) · Còn ${wrongCount} câu sai cần sửa`}
+            </div>
+            <div class="text-xs opacity-90">
+              ${wrongCount === 0 ? 'Toàn bộ câu đúng đã được lưu lại. Bạn có thể bấm "🔁 Làm lại hết từ đầu" bất cứ lúc nào nếu muốn luyện bộ đề mới.' : 'Các câu đúng đã được giữ nguyên màu xanh ✓. Hãy chọn/sửa trực tiếp các câu màu đỏ bên dưới rồi bấm <strong>"✓ Chấm lại các câu vừa sửa"</strong>.'}
+            </div>
           </div>
           ${lessonRewriteEval ? `<span class="px-3 py-1 rounded-full bg-white text-xs font-extrabold text-[#15535e]">Điểm viết: ${lessonRewriteEval.score}/100</span>` : ''}
         </div>
@@ -342,26 +399,35 @@ function renderLessonTestTab(el, container, ctx) {
       <!-- Part 1: Trắc nghiệm bám sát bài học -->
       <div class="space-y-3">
         <div class="text-xs font-bold text-[#15535e] uppercase">Phần 1: Trắc nghiệm Từ vựng, Ngữ pháp, Nghe hiểu (${lessonQuiz.length} câu)</div>
-        ${lessonQuiz.map((q, idx) => `
-          <div class="p-3.5 rounded-xl border border-[#e1ebea] bg-[#f9fbfb] space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <div class="font-bold text-sm kr">${idx + 1}. ${q.prompt}</div>
-              ${q.audioKr ? `<button data-lt-spk="${q.audioKr}" class="hn-btn-primary px-2.5 py-1 text-xs shrink-0 cursor-pointer">🔊 Nghe</button>` : ''}
+        ${lessonQuiz.map((q, idx) => {
+          const isLocked = Boolean(lessonLockedCorrect.quiz[idx]);
+          const isWrongAfterSubmit = lessonTestSubmitted && !isLocked;
+          return `
+            <div class="p-3.5 rounded-xl border ${isLocked ? 'border-[#b6dfc6] bg-[#edf7f1]/35' : isWrongAfterSubmit ? 'border-[#f3b6c6] bg-[#fdebf0]/30' : 'border-[#e1ebea] bg-[#f9fbfb]'} space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="font-bold text-sm kr">
+                  ${idx + 1}. ${q.prompt}
+                  ${isLocked ? `<span class="ml-1.5 text-[11px] font-bold text-[#1c6b45]">✓ Đã đúng</span>` : isWrongAfterSubmit ? `<span class="ml-1.5 text-[11px] font-bold text-[#a43d5d]">✏️ Chưa đúng — chọn lại</span>` : ''}
+                </div>
+                ${q.audioKr ? `<button data-lt-spk="${q.audioKr}" class="hn-btn-primary px-2.5 py-1 text-xs shrink-0 cursor-pointer">🔊 Nghe</button>` : ''}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${q.options.map((opt, oi) => {
+                  const picked = lessonQuizAnswers[idx] === oi;
+                  let cls = picked ? 'bg-[#e7f2f3] border-[#15535e] font-bold' : 'bg-white border-[#e1ebea]';
+                  if (isLocked) {
+                    if (oi === q.answer) cls = 'bg-[#edf7f1] border-[#1c6b45] text-[#1c6b45] font-bold';
+                    else cls = 'bg-white/70 border-[#e1ebea] opacity-65';
+                  } else if (isWrongAfterSubmit && picked) {
+                    cls = 'bg-[#fdf0ee] border-[#b43c32] text-[#b43c32] font-bold';
+                  }
+                  return `<button data-ltpick="${idx}:${oi}" ${isLocked ? 'disabled' : ''} class="p-2 rounded-xl border text-left text-xs sm:text-sm kr ${isLocked ? 'cursor-default' : 'cursor-pointer'} ${cls}">${opt}</button>`;
+                }).join('')}
+              </div>
+              ${isLocked ? `<div class="text-xs text-[#1c6b45]">💡 ${q.explain}</div>` : ''}
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              ${q.options.map((opt, oi) => {
-                const picked = lessonQuizAnswers[idx] === oi;
-                let cls = picked ? 'bg-[#e7f2f3] border-[#15535e] font-bold' : 'bg-white border-[#e1ebea]';
-                if (lessonTestSubmitted) {
-                  if (oi === q.answer) cls = 'bg-[#edf7f1] border-[#1c6b45] text-[#1c6b45] font-bold';
-                  else if (picked) cls = 'bg-[#fdf0ee] border-[#b43c32] text-[#b43c32]';
-                }
-                return `<button data-ltpick="${idx}:${oi}" class="p-2 rounded-xl border text-left text-xs sm:text-sm kr cursor-pointer ${cls}">${opt}</button>`;
-              }).join('')}
-            </div>
-            ${lessonTestSubmitted ? `<div class="text-xs text-[#607377]">💡 ${q.explain}</div>` : ''}
-          </div>
-        `).join('')}
+          `;
+        }).join('')}
       </div>
 
       <!-- Part 2: Điền tiểu từ & Hoàn thành hội thoại chuẩn Workbook -->
@@ -373,24 +439,28 @@ function renderLessonTestTab(el, container, ctx) {
           </div>
           ${lessonFillItems.map((f, idx) => {
             const val = lessonFillAnswers[idx] || '';
-            const ok = val.trim() === f.answer;
+            const isLocked = Boolean(lessonLockedCorrect.fill[idx]);
+            const isWrongAfterSubmit = lessonTestSubmitted && !isLocked;
             return `
-              <div class="p-3.5 rounded-xl border border-[#e1ebea] bg-[#f9fbfb] space-y-1.5">
+              <div class="p-3.5 rounded-xl border ${isLocked ? 'border-[#b6dfc6] bg-[#edf7f1]/35' : isWrongAfterSubmit ? 'border-[#f3b6c6] bg-[#fdebf0]/30' : 'border-[#e1ebea] bg-[#f9fbfb]'} space-y-1.5">
                 ${f.a ? `<div class="kr text-xs sm:text-sm font-semibold text-[#607377]">${f.a}</div>` : ''}
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="text-sm kr font-bold text-[#172b30] flex flex-wrap items-center gap-1.5">
                     <span>${idx + 1}. ${f.before}</span>
-                    <input data-lt-fill="${idx}" type="text" value="${val}" placeholder="..." class="w-28 px-2.5 py-1 text-center text-sm kr border-2 rounded-lg focus:outline-none ${
-                      lessonTestSubmitted
-                        ? (ok ? 'border-[#1c6b45] bg-[#edf7f1] text-[#1c6b45]' : 'border-[#b43c32] bg-[#fdf0ee] text-[#b43c32]')
-                        : 'border-[#15535e] bg-white'
+                    <input data-lt-fill="${idx}" type="text" value="${val}" ${isLocked ? 'readonly' : ''} placeholder="..." class="w-28 px-2.5 py-1 text-center text-sm kr border-2 rounded-lg focus:outline-none ${
+                      isLocked
+                        ? 'border-[#1c6b45] bg-[#edf7f1] text-[#1c6b45]'
+                        : isWrongAfterSubmit
+                          ? 'border-[#b43c32] bg-white text-[#b43c32]'
+                          : 'border-[#15535e] bg-white'
                     }" />
                     <span>${f.after}</span>
+                    ${isLocked ? `<span class="text-[11px] font-bold text-[#1c6b45]">✓ Đã đúng</span>` : isWrongAfterSubmit ? `<span class="text-[11px] font-bold text-[#a43d5d]">✏️ Sửa lại ô này</span>` : ''}
                   </div>
                   <button data-lt-spk="${f.audioKr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer" title="Nghe câu chuẩn">🔊</button>
                 </div>
                 <div class="text-[11px] text-[#607377]">💡 Gợi ý: ${f.hint}</div>
-                ${lessonTestSubmitted ? `<div class="text-xs p-2 rounded-lg ${ok ? 'badge-sage' : 'badge-rose'}">${ok ? '✓ Chính xác!' : `✗ Đáp án chuẩn: <strong class="kr">${f.answer}</strong>.`} ${f.explain}</div>` : ''}
+                ${isLocked ? `<div class="text-xs p-2 rounded-lg badge-sage">✓ Chính xác! ${f.explain}</div>` : isWrongAfterSubmit ? `<div class="text-xs p-2 rounded-lg badge-rose">✗ Chưa đúng — hãy xem gợi ý rồi gõ lại ở ô trên (hoặc xem đáp án nếu cần: <details class="inline"><summary class="cursor-pointer underline font-bold">Xem đáp án</summary> <strong class="kr">${f.answer}</strong> — ${f.explain}</details>).</div>` : ''}
               </div>
             `;
           }).join('')}
@@ -400,26 +470,32 @@ function renderLessonTestTab(el, container, ctx) {
       <!-- Part 3: Đọc hiểu đoạn văn của chính bài này -->
       <div class="space-y-3 pt-2 border-t border-[#e1ebea]">
         <div class="flex items-center justify-between">
-          <div class="text-xs font-bold text-[#15535e] uppercase">Phần 3: Đọc hiểu đoạn văn trong bài</div>
+          <div class="text-xs font-bold text-[#15535e] uppercase">
+            Phần 3: Đọc hiểu đoạn văn trong bài
+            ${lessonLockedCorrect.read ? `<span class="ml-1.5 text-[#1c6b45]">✓ Đã đúng</span>` : (lessonTestSubmitted ? `<span class="ml-1.5 text-[#a43d5d]">✏️ Chưa đúng — chọn lại</span>` : '')}
+          </div>
           <button id="lt-read-audio" class="hn-btn-outline px-2.5 py-1 text-xs flex items-center gap-1 cursor-pointer"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Nghe đoạn văn</button>
         </div>
         <div class="p-4 rounded-xl bg-[#f4f7f7] border border-[#e1ebea] space-y-1.5">
           <div class="kr text-sm sm:text-base font-bold text-[#172b30] leading-relaxed">${reading.passageKr}</div>
-          ${lessonTestSubmitted ? `<div class="text-xs text-[#607377] pt-1 border-t border-[#e1ebea]">🇻🇳 ${reading.passageVi}</div>` : ''}
+          ${lessonLockedCorrect.read ? `<div class="text-xs text-[#607377] pt-1 border-t border-[#e1ebea]">🇻🇳 ${reading.passageVi}</div>` : ''}
         </div>
         <div class="font-bold text-sm text-[#172b30]">Câu hỏi: ${reading.question}</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           ${reading.options.map((opt, oi) => {
             const picked = lessonReadPick === oi;
+            const isReadLocked = Boolean(lessonLockedCorrect.read);
             let cls = picked ? 'bg-[#e7f2f3] border-[#15535e] font-bold' : 'bg-white border-[#e1ebea]';
-            if (lessonTestSubmitted) {
+            if (isReadLocked) {
               if (oi === reading.answer) cls = 'bg-[#edf7f1] border-[#1c6b45] text-[#1c6b45] font-bold';
-              else if (picked) cls = 'bg-[#fdf0ee] border-[#b43c32] text-[#b43c32]';
+              else cls = 'bg-white/70 border-[#e1ebea] opacity-65';
+            } else if (lessonTestSubmitted && picked) {
+              cls = 'bg-[#fdf0ee] border-[#b43c32] text-[#b43c32] font-bold';
             }
-            return `<button data-lreadpick="${oi}" class="p-2.5 rounded-xl border text-left text-xs sm:text-sm kr cursor-pointer ${cls}">${opt}</button>`;
+            return `<button data-lreadpick="${oi}" ${isReadLocked ? 'disabled' : ''} class="p-2.5 rounded-xl border text-left text-xs sm:text-sm kr ${isReadLocked ? 'cursor-default' : 'cursor-pointer'} ${cls}">${opt}</button>`;
           }).join('')}
         </div>
-        ${lessonTestSubmitted ? `<div class="text-xs text-[#607377]">💡 ${reading.explain}</div>` : ''}
+        ${lessonLockedCorrect.read ? `<div class="text-xs text-[#1c6b45]">💡 ${reading.explain}</div>` : ''}
       </div>
 
       <!-- Part 4: Tự viết / Dịch câu (2 bước chấm đúng/sai trước rồi gợi ý + Mic nói thay vì viết) -->
@@ -458,26 +534,42 @@ function renderLessonTestTab(el, container, ctx) {
         ` : ''}
       </div>
 
-      <button id="lt-submit-all" class="w-full hn-btn-primary py-3 text-sm cursor-pointer ${lessonRewriteLoading ? 'opacity-60' : ''}">
-        ${lessonRewriteLoading ? 'Đang chấm toàn bộ bài test...' : (lessonTestSubmitted ? 'Làm lại & Xáo lại đề mới' : `Nộp toàn bộ bài test (${totalAutoGradable + 1} câu)`)}
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button id="lt-submit-all" class="flex-1 hn-btn-primary py-3 text-sm cursor-pointer ${lessonRewriteLoading ? 'opacity-60' : ''}">
+          ${lessonRewriteLoading
+            ? 'Đang chấm bài...'
+            : !lessonTestSubmitted
+              ? `✓ Nộp & Chấm toàn bộ bài test (${totalAutoGradable + 1} câu)`
+              : wrongCount > 0
+                ? `✓ Chấm lại ${wrongCount} câu vừa sửa (giữ nguyên ${correctCount} câu đúng)`
+                : '✓ Chấm lại Phần viết / Lưu kết quả (100%)'}
+        </button>
+        ${lessonTestSubmitted ? `<button id="lt-reset-all-bottom" class="hn-btn-outline px-4 py-3 text-xs font-bold cursor-pointer">🔁 Làm lại hết từ đầu</button>` : ''}
+      </div>
     </div>
   `;
+
+  const resetLessonTestCompletely = () => {
+    store.clearLessonTestRecord(lesson.id);
+    lessonQuiz = null;
+    lessonQuizAnswers = {};
+    lessonFillAnswers = {};
+    lessonReadPick = null;
+    lessonRewriteText = '';
+    lessonRewriteEval = null;
+    lessonTestSubmitted = false;
+    lessonLockedCorrect = { quiz: {}, fill: {}, read: false };
+    ctx.showToast('Đã đặt lại bài test — tạo bộ đề mới từ đầu!', 'success');
+    renderPractice(container, ctx);
+  };
 
   document.getElementById('lt-select-lesson')?.addEventListener('change', (e) => {
     selectedTestLessonId = e.target.value;
     lessonQuiz = null;
-    lessonRewriteText = '';
-    lessonRewriteEval = null;
     renderPractice(container, ctx);
   });
-  document.getElementById('lt-new-btn')?.addEventListener('click', () => {
-    lessonQuiz = null;
-    lessonRewriteText = '';
-    lessonRewriteEval = null;
-    ctx.showToast('Đã xáo lại bộ đề mới bám sát bài học!', 'success');
-    renderPractice(container, ctx);
-  });
+  document.getElementById('lt-reset-all-btn')?.addEventListener('click', resetLessonTestCompletely);
+  document.getElementById('lt-reset-all-bottom')?.addEventListener('click', resetLessonTestCompletely);
   document.getElementById('lt-open-kb')?.addEventListener('click', () => ctx.toggleKoreanKeyboard?.(true));
   document.getElementById('lt-read-audio')?.addEventListener('click', () => speakKorean(reading.passageKr, 0.88));
   el.querySelectorAll('[data-lt-spk]').forEach((b) =>
@@ -485,25 +577,33 @@ function renderLessonTestTab(el, container, ctx) {
   );
   el.querySelectorAll('[data-ltpick]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (lessonTestSubmitted) return;
       const [qi, oi] = b.dataset.ltpick.split(':').map(Number);
+      if (lessonLockedCorrect.quiz[qi]) return; // Chỉ khoá câu đã đúng; câu sai được chọn lại thoải mái!
       lessonQuizAnswers[qi] = oi;
+      persistLessonTest();
       renderPractice(container, ctx);
     })
   );
   el.querySelectorAll('[data-lt-fill]').forEach((inp) =>
     inp.addEventListener('input', (e) => {
-      lessonFillAnswers[Number(inp.dataset.ltFill)] = e.target.value;
+      const idx = Number(inp.dataset.ltFill);
+      if (lessonLockedCorrect.fill[idx]) return;
+      lessonFillAnswers[idx] = e.target.value;
+      persistLessonTest();
     })
   );
   el.querySelectorAll('[data-lreadpick]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (lessonTestSubmitted) return;
+      if (lessonLockedCorrect.read) return;
       lessonReadPick = Number(b.dataset.lreadpick);
+      persistLessonTest();
       renderPractice(container, ctx);
     })
   );
-  document.getElementById('lt-rewrite-input')?.addEventListener('input', (e) => { lessonRewriteText = e.target.value; });
+  document.getElementById('lt-rewrite-input')?.addEventListener('input', (e) => {
+    lessonRewriteText = e.target.value;
+    persistLessonTest();
+  });
   document.getElementById('lt-rewrite-mic')?.addEventListener('click', () => {
     if (lessonMicActive) {
       lessonMicHandle?.stop();
@@ -520,7 +620,10 @@ function renderLessonTestTab(el, container, ctx) {
         if (iEl) iEl.textContent = `"${txt}"`;
       },
       onResult: (spoken) => {
-        if (spoken) lessonRewriteText = spoken;
+        if (spoken) {
+          lessonRewriteText = spoken;
+          persistLessonTest();
+        }
       },
       onError: (m) => ctx.showToast(m, 'error'),
       onEnd: () => {
@@ -531,16 +634,13 @@ function renderLessonTestTab(el, container, ctx) {
     });
   });
   document.getElementById('lt-submit-all')?.addEventListener('click', async () => {
-    if (lessonTestSubmitted) {
-      lessonQuiz = null;
-      lessonRewriteText = '';
-      lessonRewriteEval = null;
-      renderPractice(container, ctx);
-      return;
-    }
+    const firstTime = !lessonTestSubmitted;
     lessonTestSubmitted = true;
+
     lessonQuiz.forEach((q, i) => {
-      if (lessonQuizAnswers[i] !== q.answer) {
+      if (lessonQuizAnswers[i] === q.answer) {
+        lessonLockedCorrect.quiz[i] = true;
+      } else if (firstTime) {
         store.logError({
           skill: q.skill,
           prompt: q.prompt,
@@ -552,7 +652,9 @@ function renderLessonTestTab(el, container, ctx) {
       }
     });
     lessonFillItems.forEach((f, i) => {
-      if ((lessonFillAnswers[i] || '').trim() !== f.answer) {
+      if ((lessonFillAnswers[i] || '').trim() === f.answer) {
+        lessonLockedCorrect.fill[i] = true;
+      } else if (firstTime) {
         store.logError({
           skill: 'Workbook Ngữ pháp',
           prompt: `${f.before} ___ ${f.after}`,
@@ -563,7 +665,9 @@ function renderLessonTestTab(el, container, ctx) {
         });
       }
     });
-    if (lessonReadPick !== reading.answer) {
+    if (lessonReadPick === reading.answer) {
+      lessonLockedCorrect.read = true;
+    } else if (firstTime) {
       store.logError({
         skill: 'Đọc hiểu',
         prompt: reading.question,
@@ -579,7 +683,14 @@ function renderLessonTestTab(el, container, ctx) {
       lessonRewriteEval = await gradeSentenceAI(reading.rewriteTargetWord, lessonRewriteText);
       lessonRewriteLoading = false;
     }
-    ctx.showToast('Đã chấm xong bài test 4 phần!', 'success');
+    persistLessonTest();
+    const okNow = computeScore();
+    ctx.showToast(
+      okNow === totalAutoGradable
+        ? `🏆 Tuyệt vời! Đã đúng hết ${okNow}/${totalAutoGradable} câu và lưu kết quả!`
+        : `Đã chấm & lưu (${okNow}/${totalAutoGradable} câu đúng). Bạn có thể sửa trực tiếp các câu sai bên dưới!`,
+      okNow === totalAutoGradable ? 'success' : 'info'
+    );
     renderPractice(container, ctx);
   });
 }

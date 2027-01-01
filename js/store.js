@@ -21,6 +21,7 @@ function createDefaultState() {
     errors: INITIAL_ERRORS.map((e) => ({ ...e })),
     testedHashes: [],
     topikHistory: [],
+    lessonTestRecords: {}, // { [lessonId]: { mcqs, fills, reading, wbPages, quizAnswers, fillAnswers, readPick, rewriteText, rewriteEval, submitted, lockedCorrect, score, total, updatedAt } }
     updatedAt: Date.now(),
     settings: {
       geminiApiKey: '',
@@ -233,6 +234,26 @@ class Store {
       ...result,
       date: new Date().toISOString().slice(0, 10)
     });
+    this.save();
+  }
+
+  getLessonTestRecord(lessonId) {
+    if (!this.state.lessonTestRecords) this.state.lessonTestRecords = {};
+    return this.state.lessonTestRecords[lessonId] || null;
+  }
+
+  saveLessonTestRecord(lessonId, record) {
+    if (!this.state.lessonTestRecords) this.state.lessonTestRecords = {};
+    this.state.lessonTestRecords[lessonId] = {
+      ...record,
+      updatedAt: new Date().toISOString().slice(0, 10)
+    };
+    this.save();
+  }
+
+  clearLessonTestRecord(lessonId) {
+    if (!this.state.lessonTestRecords) return;
+    delete this.state.lessonTestRecords[lessonId];
     this.save();
   }
 
