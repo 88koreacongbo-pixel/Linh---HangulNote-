@@ -3,7 +3,8 @@
 import { store } from '../store.js';
 import { VOCAB_IMAGES } from '../data_extra.js';
 import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
-import { speakKorean, lookupAndEnrichWord } from '../ai.js';
+import { speakKorean, startKoreanRecognition, lookupAndEnrichWord } from '../ai.js';
+import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 
 let selectedVocabId = null;
 let filterLessonId = 'all'; // 'all' | lessonId | 'custom'
@@ -16,6 +17,51 @@ let reviewMode = false;
 let reviewQueue = [];
 let reviewIdx = 0;
 let reviewFlipped = false;
+
+// Voice / Mic pronunciation state
+let vocabMicTarget = null;
+let vocabMicHandle = null;
+let vocabDetailSpeechEval = {}; // { [tag]: evalObj }
+
+function stopVocabMic() {
+  if (vocabMicHandle) {
+    try { vocabMicHandle.stop(); } catch {}
+    vocabMicHandle = null;
+  }
+  vocabMicTarget = null;
+}
+
+function toggleVocabMic({ tag, expectedKr, interimId, container, ctx }) {
+  if (vocabMicTarget === tag) {
+    stopVocabMic();
+    renderVocab(container, ctx);
+    return;
+  }
+  stopVocabMic();
+  vocabMicTarget = tag;
+  renderVocab(container, ctx);
+  let capturedUrl = null;
+  let handled = false;
+  vocabMicHandle = startKoreanRecognition({
+    continuous: false,
+    onInterim: (txt) => {
+      const el = document.getElementById(interimId);
+      if (el) el.textContent = `"${txt}"`;
+    },
+    onAudioReady: (url) => { capturedUrl = url; },
+    onResult: (t, url) => {
+      handled = true;
+      vocabDetailSpeechEval[tag] = evaluateReadingSpeech(expectedKr || t, t, url || capturedUrl);
+    },
+    onError: (m) => ctx.showToast(m, 'error'),
+    onEnd: (url) => {
+      if (!handled) vocabDetailSpeechEval[tag] = evaluateReadingSpeech(expectedKr, '', url || capturedUrl);
+      vocabMicTarget = null;
+      vocabMicHandle = null;
+      renderVocab(container, ctx);
+    }
+  });
+}
 
 function getLessonMetaMap() {
   const map = {};
@@ -278,6 +324,15 @@ export function renderVocab(container, ctx) {
   if (active && !reviewMode) {
     document.getElementById('vd-speak-norm')?.addEventListener('click', () => speakKorean(active.korean, 0.95));
     document.getElementById('vd-speak-slow')?.addEventListener('click', () => speakKorean(active.korean, 0.65));
+    document.getElementById('vd-mic-word')?.addEventListener('click', () => {
+      toggleVocabMic({
+        tag: `vw-${active.id}`,
+        expectedKr: active.korean,
+        interimId: 'vd-mic-word-interim',
+        container,
+        ctx
+      });
+    });
     document.getElementById('vd-toggle-vi')?.addEventListener('click', () => {
       hideViTranslation = !hideViTranslation;
       renderVocab(container, ctx);
@@ -291,6 +346,23 @@ export function renderVocab(container, ctx) {
     );
     document.querySelectorAll('[data-speak-ex]').forEach((b) =>
       b.addEventListener('click', () => speakKorean(b.dataset.speakEx, 0.9))
+    );
+    document.querySelectorAll('[data-speak-word]').forEach((b) =>
+      b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78))
+    );
+    document.querySelectorAll('[data-mic-ex]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const idx = Number(b.dataset.micEx);
+        const ex = active.examples?.[idx];
+        if (!ex) return;
+        toggleVocabMic({
+          tag: `vex-${active.id}-${idx}`,
+          expectedKr: ex.kr,
+          interimId: `vd-mic-ex-interim-${idx}`,
+          container,
+          ctx
+        });
+      })
     );
     document.getElementById('vd-practice-sentence')?.addEventListener('click', () =>
       ctx.navigate('practice', { tab: 'sentence', vocabId: active.id })
@@ -435,8 +507,12 @@ function renderVocabDetailHTML(v, lessonMap) {
           <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Nghe chuẩn
         </button>
         <button id="vd-speak-slow" class="hn-btn-outline px-3 py-1.5 text-xs cursor-pointer">🐢 Chậm 0.65x</button>
+        <button id="vd-mic-word" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${vocabMicTarget === `vw-${v.id}` ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-soft'}">${vocabMicTarget === `vw-${v.id}` ? '⏹ Dừng & Chấm' : '🎤 Đọc thử'}</button>
       </div>
     </div>
+
+    ${vocabMicTarget === `vw-${v.id}` ? `<div class="p-2.5 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#a43d5d] font-semibold">🎙️ Đang nghe bạn đọc "${v.korean}"... <span id="vd-mic-word-interim" class="kr text-[#2b1d23]"></span></div>` : ''}
+    ${vocabDetailSpeechEval[`vw-${v.id}`] ? renderSpeechEvalCardHTML(vocabDetailSpeechEval[`vw-${v.id}`], { compact: true }) : ''}
 
     <!-- Status Switcher + External Dictionaries -->
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -496,20 +572,32 @@ function renderVocabDetailHTML(v, lessonMap) {
     ${v.examples && v.examples.length ? `
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <div class="text-xs font-bold text-[#607377] uppercase tracking-wider">Ví dụ ngữ cảnh (Chạm từ để tra)</div>
+          <div class="text-xs font-bold text-[#607377] uppercase tracking-wider">Ví dụ ngữ cảnh (Chạm từ để tra · Bấm 🎤 để nói)</div>
           <button id="vd-toggle-vi" class="text-xs font-semibold text-[#15535e] hover:underline cursor-pointer">${hideViTranslation ? 'Hiện dịch Việt' : 'Ẩn dịch Việt để tự dịch'}</button>
         </div>
         <div class="space-y-2">
-          ${v.examples.map((ex) => `
-            <div class="p-3 rounded-xl bg-[#fbfaf8] border border-[#e1ebea] flex items-start justify-between gap-2">
-              <div>
-                <div class="kr text-sm font-bold text-[#172b30]">${makeInteractiveKorean(ex.kr)}</div>
-                <div class="kr text-xs text-[#15535e] mt-0.5">[${analyzePhonetics(ex.kr).phonetic}]</div>
-                ${!hideViTranslation ? `<div class="text-xs text-[#607377] mt-1">${ex.vi}</div>` : ''}
+          ${v.examples.map((ex, idx) => {
+            const exTag = `vex-${v.id}-${idx}`;
+            const isExMic = vocabMicTarget === exTag;
+            const exEv = vocabDetailSpeechEval[exTag];
+            return `
+              <div class="p-3 rounded-xl bg-[#fbfaf8] border border-[#e1ebea] space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="kr text-sm font-bold text-[#172b30]">${makeInteractiveKorean(ex.kr)}</div>
+                    <div class="kr text-xs text-[#15535e] mt-0.5">[${analyzePhonetics(ex.kr).phonetic}]</div>
+                    ${!hideViTranslation ? `<div class="text-xs text-[#607377] mt-1">${ex.vi}</div>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-speak-ex="${ex.kr}" class="hn-btn-outline p-1.5 cursor-pointer" title="Nghe mẫu"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></button>
+                    <button data-mic-ex="${idx}" class="px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${isExMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-soft'}">${isExMic ? '⏹ Dừng' : '🎤 Nói'}</button>
+                  </div>
+                </div>
+                ${isExMic ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe câu ví dụ... <span id="vd-mic-ex-interim-${idx}" class="kr text-[#2b1d23]"></span></div>` : ''}
+                ${exEv ? renderSpeechEvalCardHTML(exEv, { compact: true }) : ''}
               </div>
-              <button data-speak-ex="${ex.kr}" class="hn-btn-outline p-1.5 shrink-0 cursor-pointer"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       </div>
     ` : ''}

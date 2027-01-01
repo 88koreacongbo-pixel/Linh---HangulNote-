@@ -4,7 +4,8 @@ import { GRAMMAR_LIST } from '../data.js';
 import { GRAMMAR_SOCIAL_TIPS, GRAMMAR_COMPARE_TABLES } from '../data_extra.js';
 import { store } from '../store.js';
 import { analyzePhonetics, makeInteractiveKorean } from '../phonetics.js';
-import { speakKorean, researchGrammarSocialTips } from '../ai.js';
+import { speakKorean, startKoreanRecognition, researchGrammarSocialTips } from '../ai.js';
+import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
 
 let selectedGrammarId = GRAMMAR_LIST[0].id;
 let activeStep = 1; // 1..4
@@ -12,6 +13,49 @@ let politenessLevel = 1; // 0: casual, 1: polite, 2: formal
 let exerciseAnswers = {}; // { `${gId}-${idx}`: { picked, correct } }
 let aiGrammarResearch = {}; // { [gId]: result }
 let aiResearchLoading = false;
+let gramMicTarget = null;
+let gramMicHandle = null;
+let gramSpeechEval = {}; // { [tag]: evalObj }
+
+function stopGramMic() {
+  if (gramMicHandle) {
+    try { gramMicHandle.stop(); } catch {}
+    gramMicHandle = null;
+  }
+  gramMicTarget = null;
+}
+
+function toggleGrammarMic({ tag, expectedKr, interimId, container, ctx }) {
+  if (gramMicTarget === tag) {
+    stopGramMic();
+    renderGrammar(container, ctx);
+    return;
+  }
+  stopGramMic();
+  gramMicTarget = tag;
+  renderGrammar(container, ctx);
+  let capturedUrl = null;
+  let handled = false;
+  gramMicHandle = startKoreanRecognition({
+    continuous: false,
+    onInterim: (txt) => {
+      const el = document.getElementById(interimId);
+      if (el) el.textContent = `"${txt}"`;
+    },
+    onAudioReady: (url) => { capturedUrl = url; },
+    onResult: (t, url) => {
+      handled = true;
+      gramSpeechEval[tag] = evaluateReadingSpeech(expectedKr || t, t, url || capturedUrl);
+    },
+    onError: (m) => ctx.showToast(m, 'error'),
+    onEnd: (url) => {
+      if (!handled) gramSpeechEval[tag] = evaluateReadingSpeech(expectedKr, '', url || capturedUrl);
+      gramMicTarget = null;
+      gramMicHandle = null;
+      renderGrammar(container, ctx);
+    }
+  });
+}
 
 export function renderGrammar(container, ctx) {
   const g = GRAMMAR_LIST.find((x) => x.id === selectedGrammarId) || GRAMMAR_LIST[0];
@@ -83,7 +127,7 @@ export function renderGrammar(container, ctx) {
   const bodyEl = document.getElementById('grammar-step-body');
   if (activeStep === 1) renderStep1(bodyEl, g);
   else if (activeStep === 2) renderStep2(bodyEl, g, container, ctx);
-  else if (activeStep === 3) renderStep3(bodyEl, g);
+  else if (activeStep === 3) renderStep3(bodyEl, g, container, ctx);
   else renderStep4(bodyEl, g, container, ctx);
 
   container.querySelectorAll('[data-select-grammar]').forEach((b) =>
@@ -255,13 +299,20 @@ function renderStep2(el, g, container, ctx) {
           <span>Trang trọng (-습니다)</span>
         </div>
 
-        <div class="p-3.5 rounded-xl bg-white border border-[#e1ebea] flex items-center justify-between gap-3">
-          <div>
-            <div class="text-lg font-extrabold kr text-[#172b30]">${makeInteractiveKorean(current.data.kr)}</div>
-            <div class="text-xs kr text-[#15535e]">[${ph.phonetic}]</div>
-            <div class="text-xs text-[#607377] mt-1">${current.data.note}</div>
+        <div class="p-3.5 rounded-xl bg-white border border-[#e1ebea] space-y-2">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="text-lg font-extrabold kr text-[#172b30]">${makeInteractiveKorean(current.data.kr)}</div>
+              <div class="text-xs kr text-[#15535e]">[${ph.phonetic}]</div>
+              <div class="text-xs text-[#607377] mt-1">${current.data.note}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="ps-speak-btn" class="hn-btn-soft p-2.5 cursor-pointer" title="Nghe mẫu"><i data-lucide="volume-2" class="w-4 h-4"></i></button>
+              <button id="ps-mic-btn" class="px-2.5 py-2 rounded-lg text-xs font-bold cursor-pointer ${gramMicTarget === `ps-${g.id}-${current.key}` ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-primary'}">${gramMicTarget === `ps-${g.id}-${current.key}` ? '⏹ Dừng' : '🎤 Đọc thử'}</button>
+            </div>
           </div>
-          <button id="ps-speak-btn" class="hn-btn-soft p-2.5 shrink-0 cursor-pointer"><i data-lucide="volume-2" class="w-4 h-4"></i></button>
+          ${gramMicTarget === `ps-${g.id}-${current.key}` ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe bạn đọc... <span id="ps-mic-interim" class="kr text-[#2b1d23]"></span></div>` : ''}
+          ${gramSpeechEval[`ps-${g.id}-${current.key}`] ? renderSpeechEvalCardHTML(gramSpeechEval[`ps-${g.id}-${current.key}`], { compact: true }) : ''}
         </div>
       </div>
     </div>
@@ -272,6 +323,16 @@ function renderStep2(el, g, container, ctx) {
     renderGrammar(container, ctx);
   });
   document.getElementById('ps-speak-btn')?.addEventListener('click', () => speakKorean(current.data.kr));
+  document.getElementById('ps-mic-btn')?.addEventListener('click', () => {
+    toggleGrammarMic({
+      tag: `ps-${g.id}-${current.key}`,
+      expectedKr: current.data.kr,
+      interimId: 'ps-mic-interim',
+      container,
+      ctx
+    });
+  });
+  el.querySelectorAll('[data-speak-word]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78)));
   document.getElementById('btn-ai-research-grammar')?.addEventListener('click', async () => {
     aiResearchLoading = true;
     renderGrammar(container, ctx);
@@ -281,20 +342,30 @@ function renderStep2(el, g, container, ctx) {
   });
 }
 
-function renderStep3(el, g) {
+function renderStep3(el, g, container, ctx) {
   el.innerHTML = `
     <div class="space-y-2.5">
-      <div class="text-xs text-[#607377]">Chạm vào bất kỳ từ tiếng Hàn nào trong ví dụ để tra từ điển & lưu SRS.</div>
-      ${g.examples.map((ex) => {
+      <div class="text-xs text-[#607377]">Chạm vào bất kỳ từ tiếng Hàn nào để tra từ điển, hoặc bấm <strong>🎤 Nói câu này</strong> để luyện phát âm thay vì viết.</div>
+      ${g.examples.map((ex, idx) => {
         const ph = analyzePhonetics(ex.kr);
+        const tag = `g3-${g.id}-${idx}`;
+        const isMic = gramMicTarget === tag;
+        const ev = gramSpeechEval[tag];
         return `
-          <div class="p-4 rounded-xl border border-[#e1ebea] bg-white flex items-start justify-between gap-3">
-            <div class="space-y-1">
-              <div class="text-base font-bold kr text-[#172b30]">${makeInteractiveKorean(ex.kr)}</div>
-              <div class="text-xs kr text-[#15535e]">[${ph.phonetic}]</div>
-              <div class="text-sm text-[#607377]">${ex.vi}</div>
+          <div class="p-4 rounded-xl border border-[#e1ebea] bg-white space-y-2">
+            <div class="flex items-start justify-between gap-3">
+              <div class="space-y-1">
+                <div class="text-base font-bold kr text-[#172b30]">${makeInteractiveKorean(ex.kr)}</div>
+                <div class="text-xs kr text-[#15535e]">[${ph.phonetic}]</div>
+                <div class="text-sm text-[#607377]">${ex.vi}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button data-g-speak="${ex.kr}" class="hn-btn-outline p-2 cursor-pointer" title="Nghe mẫu"><i data-lucide="volume-2" class="w-4 h-4 text-[#15535e]"></i></button>
+                <button data-g3-mic="${idx}" class="px-2.5 py-2 rounded-lg text-xs font-bold cursor-pointer ${isMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-primary'}">${isMic ? '⏹ Dừng & Chấm' : '🎤 Nói câu này'}</button>
+              </div>
             </div>
-            <button data-g-speak="${ex.kr}" class="hn-btn-outline p-2 shrink-0 cursor-pointer"><i data-lucide="volume-2" class="w-4 h-4 text-[#15535e]"></i></button>
+            ${isMic ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe câu ví dụ ${idx + 1}... <span id="g3-interim-${idx}" class="kr text-[#2b1d23]"></span></div>` : ''}
+            ${ev ? renderSpeechEvalCardHTML(ev, { compact: true }) : ''}
           </div>
         `;
       }).join('')}
@@ -302,6 +373,23 @@ function renderStep3(el, g) {
   `;
   el.querySelectorAll('[data-g-speak]').forEach((b) =>
     b.addEventListener('click', () => speakKorean(b.dataset.gSpeak))
+  );
+  el.querySelectorAll('[data-speak-word]').forEach((b) =>
+    b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78))
+  );
+  el.querySelectorAll('[data-g3-mic]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const idx = Number(b.dataset.g3Mic);
+      const ex = g.examples[idx];
+      if (!ex) return;
+      toggleGrammarMic({
+        tag: `g3-${g.id}-${idx}`,
+        expectedKr: ex.kr,
+        interimId: `g3-interim-${idx}`,
+        container,
+        ctx
+      });
+    })
   );
 }
 

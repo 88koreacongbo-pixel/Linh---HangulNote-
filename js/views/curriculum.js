@@ -38,9 +38,57 @@ let wbDialogueTyped = {};
 let wbTranslateTyped = {};
 let workbookChecked = false;
 let speakingFeedback = '';
-let s3MicActive = false;
-let s3MicHandle = null;
 let s3SpeechEval = null;
+let curMicTarget = null; // e.g. 'v-0', 'gex-0-1', 's2c-0', 's3-0-1', 's3-all'
+let curMicHandle = null;
+let vocabSpeechEval = {}; // { [idx]: evalObj }
+let grammarExSpeechEval = {}; // { ['gi-ei']: evalObj }
+let copySpeechEval = {}; // { [idx]: evalObj }
+let s3LineSpeechEval = {}; // { ['di-li']: evalObj }
+
+function stopCurMic() {
+  if (curMicHandle) {
+    try { curMicHandle.stop(); } catch {}
+    curMicHandle = null;
+  }
+  curMicTarget = null;
+}
+
+function toggleCurriculumMic({ tag, expectedKr, interimId, continuous = false, onEvaluated, container, ctx }) {
+  if (curMicTarget === tag) {
+    stopCurMic();
+    renderCurriculum(container, ctx);
+    return;
+  }
+  stopCurMic();
+  curMicTarget = tag;
+  renderCurriculum(container, ctx);
+  let capturedUrl = null;
+  let handled = false;
+  curMicHandle = startKoreanRecognition({
+    continuous,
+    onInterim: (txt) => {
+      const el = document.getElementById(interimId);
+      if (el) el.textContent = `"${txt}"`;
+    },
+    onAudioReady: (url) => { capturedUrl = url; },
+    onResult: (t, url) => {
+      handled = true;
+      const ev = evaluateReadingSpeech(expectedKr || t, t, url || capturedUrl);
+      onEvaluated(t, ev);
+    },
+    onError: (m) => ctx.showToast(m, 'error'),
+    onEnd: (url) => {
+      if (!handled) {
+        const ev = evaluateReadingSpeech(expectedKr, '', url || capturedUrl);
+        onEvaluated('', ev);
+      }
+      curMicTarget = null;
+      curMicHandle = null;
+      renderCurriculum(container, ctx);
+    }
+  });
+}
 
 function getAllCombinedLessons() {
   return [...store.getAllLessons(), ...SEOUL_LESSON_LIST];
@@ -467,7 +515,7 @@ function renderTextbook7SlidePlayer(container, lesson, ctx) {
   else if (currentSlide === 6) renderS6Workbook(canvas, lesson, data, container, ctx);
   else renderS7CultureFinish(canvas, lesson, data, ctx);
 
-  document.getElementById('tb-back')?.addEventListener('click', () => { activeLessonId = null; renderCurriculum(container, ctx); });
+  document.getElementById('tb-back')?.addEventListener('click', () => { stopCurMic(); activeLessonId = null; renderCurriculum(container, ctx); });
   document.getElementById('tb-toggle-book')?.addEventListener('click', () => { showBookPage = !showBookPage; renderCurriculum(container, ctx); });
   document.getElementById('tb-close-book')?.addEventListener('click', () => { showBookPage = false; renderCurriculum(container, ctx); });
   container.querySelectorAll('[data-bp-mode]').forEach((b) =>
@@ -496,25 +544,26 @@ function renderTextbook7SlidePlayer(container, lesson, ctx) {
     renderCurriculum(container, ctx);
   });
   container.querySelectorAll('[data-tb-slide]').forEach((b) =>
-    b.addEventListener('click', () => { currentSlide = Number(b.dataset.tbSlide); renderCurriculum(container, ctx); })
+    b.addEventListener('click', () => { stopCurMic(); currentSlide = Number(b.dataset.tbSlide); renderCurriculum(container, ctx); })
   );
-  document.getElementById('tb-prev')?.addEventListener('click', () => { if (currentSlide > 1) { currentSlide -= 1; renderCurriculum(container, ctx); } });
-  document.getElementById('tb-next')?.addEventListener('click', () => { if (currentSlide < 7) { currentSlide += 1; renderCurriculum(container, ctx); } });
+  document.getElementById('tb-prev')?.addEventListener('click', () => { if (currentSlide > 1) { stopCurMic(); currentSlide -= 1; renderCurriculum(container, ctx); } });
+  document.getElementById('tb-next')?.addEventListener('click', () => { if (currentSlide < 7) { stopCurMic(); currentSlide += 1; renderCurriculum(container, ctx); } });
   lucide.createIcons();
 }
 
 function renderS1Vocab(el, data, container, ctx) {
-  const done = data.vocab.filter((v, i) => (vocabTyped[i] || '').trim() === v.kr).length;
+  const isWordDone = (v, i) => (vocabTyped[i] || '').trim() === v.kr || (vocabSpeechEval[i]?.score || 0) >= 70;
+  const done = data.vocab.filter((v, i) => isWordDone(v, i)).length;
   el.innerHTML = `
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">Phần 1 · Từ vựng cơ bản (기본 어휘)</span>
-          <h3 class="font-extrabold text-base text-[#172b30] mt-1">Nghe phát âm từng từ & Gõ viết lại (${data.vocab.length} từ)</h3>
+          <h3 class="font-extrabold text-base text-[#172b30] mt-1">Nghe phát âm, Gõ viết hoặc 🎤 Đọc to (${data.vocab.length} từ)</h3>
         </div>
         <div class="flex gap-2">
           <button id="s1-listen-all" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">🔊 Nghe toàn bộ từ mới</button>
-          <span class="text-xs font-bold px-3 py-1.5 rounded-full ${done === data.vocab.length ? 'badge-sage' : 'badge-amber'}">Đã gõ đúng: ${done}/${data.vocab.length}</span>
+          <span class="text-xs font-bold px-3 py-1.5 rounded-full ${done === data.vocab.length ? 'badge-sage' : 'badge-amber'}">Đã luyện chuẩn: ${done}/${data.vocab.length}</span>
         </div>
       </div>
 
@@ -523,7 +572,10 @@ function renderS1Vocab(el, data, container, ctx) {
           const ph = analyzePhonetics(v.kr);
           const img = VOCAB_IMAGES[v.kr] || '';
           const typed = vocabTyped[i] || '';
-          const ok = typed.trim() === v.kr;
+          const ev = vocabSpeechEval[i];
+          const ok = isWordDone(v, i);
+          const tag = `v-${i}`;
+          const isMic = curMicTarget === tag;
           return `
             <div class="p-3.5 rounded-2xl border ${ok ? 'border-[#4c6b22] bg-[#f7ffe0]/60' : 'border-[#e1ebea] bg-white'} space-y-2">
               <div class="flex items-start justify-between gap-2">
@@ -537,9 +589,14 @@ function renderS1Vocab(el, data, container, ctx) {
                     <div class="text-xs font-bold text-[#172b30]">${v.vi} ${v.hanViet ? `<span class="text-[#607377] font-normal">(${v.hanViet})</span>` : ''}</div>
                   </div>
                 </div>
-                <button data-v-spk="${v.kr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer shrink-0">🔊</button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button data-v-spk="${v.kr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer" title="Nghe phát âm">🔊</button>
+                  <button data-v-mic="${i}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${isMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-soft'}" title="Bấm mic đọc thay vì viết">${isMic ? '⏹ Dừng' : '🎤 Đọc'}</button>
+                </div>
               </div>
-              <input data-v-inp="${i}" type="text" value="${typed}" placeholder="Gõ lại: ${v.kr}" class="w-full px-3 py-1.5 text-sm kr border rounded-xl focus:outline-none ${ok ? 'border-[#4c6b22] font-bold text-[#4c6b22]' : 'border-[#e1ebea] focus:border-[#15535e]'}" />
+              <input data-v-inp="${i}" type="text" value="${typed}" placeholder="Gõ lại hoặc bấm 🎤 Đọc: ${v.kr}" class="w-full px-3 py-1.5 text-sm kr border rounded-xl focus:outline-none ${ok ? 'border-[#4c6b22] font-bold text-[#4c6b22]' : 'border-[#e1ebea] focus:border-[#15535e]'}" />
+              ${isMic ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe bạn đọc "${v.kr}"... <span id="cur-v-interim-${i}" class="kr text-[#2b1d23]"></span></div>` : ''}
+              ${ev ? renderSpeechEvalCardHTML(ev, { compact: true }) : ''}
             </div>
           `;
         }).join('')}
@@ -548,6 +605,27 @@ function renderS1Vocab(el, data, container, ctx) {
   `;
   document.getElementById('s1-listen-all')?.addEventListener('click', () => speakKorean(data.vocab.map((v) => v.kr).join(', '), 0.85));
   el.querySelectorAll('[data-v-spk]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.vSpk, 0.88)));
+  el.querySelectorAll('[data-speak-word]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78)));
+  el.querySelectorAll('[data-v-mic]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const idx = Number(b.dataset.vMic);
+      const v = data.vocab[idx];
+      if (!v) return;
+      toggleCurriculumMic({
+        tag: `v-${idx}`,
+        expectedKr: v.kr,
+        interimId: `cur-v-interim-${idx}`,
+        continuous: false,
+        onEvaluated: (t, ev) => {
+          vocabSpeechEval[idx] = ev;
+          if (t && (!vocabTyped[idx] || ev.score >= 70)) vocabTyped[idx] = ev.score >= 70 ? v.kr : t;
+          if (ev.score >= 70) ctx.showToast(`✓ Phát âm "${v.kr}" đạt ${ev.score}%!`, 'success');
+        },
+        container,
+        ctx
+      });
+    })
+  );
   el.querySelectorAll('[data-v-inp]').forEach((inp) =>
     inp.addEventListener('input', (e) => {
       const idx = Number(inp.dataset.vInp);
@@ -566,40 +644,61 @@ function renderS2GrammarCopy(el, data, container, ctx) {
     <div class="space-y-5">
       <div class="space-y-3">
         <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-indigo">Phần 2 · Ngữ pháp cơ bản (기본 문법)</span>
-        ${data.grammars.map((g) => `
+        ${data.grammars.map((g, gi) => `
           <div class="p-4 rounded-2xl border border-[#e1ebea] bg-[#f9fbfb] space-y-2">
             <div class="font-extrabold text-base kr text-[#15535e]">${g.title}</div>
             <p class="text-xs text-[#607377]">${g.desc}</p>
-            <div class="space-y-1.5 pt-1">
-              ${g.examples.map((ex) => `
-                <div class="p-2.5 rounded-xl bg-white border border-[#e1ebea] flex items-center justify-between gap-2">
-                  <div>
-                    <div class="kr text-sm font-bold text-[#172b30]">${makeInteractiveKorean(ex.kr)} <span class="text-xs font-normal text-[#15535e]">[${analyzePhonetics(ex.kr).phonetic}]</span></div>
-                    <div class="text-xs text-[#607377]">${ex.vi}</div>
+            <div class="space-y-2 pt-1">
+              ${g.examples.map((ex, ei) => {
+                const key = `${gi}-${ei}`;
+                const tag = `gex-${key}`;
+                const isMic = curMicTarget === tag;
+                const ev = grammarExSpeechEval[key];
+                return `
+                  <div class="p-2.5 rounded-xl bg-white border border-[#e1ebea] space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="kr text-sm font-bold text-[#172b30]">${makeInteractiveKorean(ex.kr)} <span class="text-xs font-normal text-[#15535e]">[${analyzePhonetics(ex.kr).phonetic}]</span></div>
+                        <div class="text-xs text-[#607377]">${ex.vi}</div>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button data-gex-spk="${ex.kr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer" title="Nghe câu mẫu">🔊</button>
+                        <button data-gex-mic="${key}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${isMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-soft'}" title="Đọc thử câu ví dụ">${isMic ? '⏹ Dừng' : '🎤 Nói'}</button>
+                      </div>
+                    </div>
+                    ${isMic ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe câu ví dụ... <span id="cur-gex-interim-${key}" class="kr text-[#2b1d23]"></span></div>` : ''}
+                    ${ev ? renderSpeechEvalCardHTML(ev, { compact: true }) : ''}
                   </div>
-                  <button data-gex-spk="${ex.kr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer">🔊</button>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           </div>
         `).join('')}
       </div>
 
       <div class="space-y-2.5 pt-3 border-t border-[#e1ebea]">
-        <div class="font-extrabold text-sm text-[#172b30]">✍️ Luyện viết lại câu ví dụ chuẩn (chú ý chính tả & 띄어쓰기)</div>
+        <div class="font-extrabold text-sm text-[#172b30]">✍️ Hoặc 🎤 Luyện câu ví dụ chuẩn (Gõ phím hoặc Bấm mic nói thay vì viết)</div>
         ${data.copySentences.map((s, idx) => {
           const val = sentenceTyped[idx] || '';
-          const ok = norm(val) === norm(s.kr);
+          const ev = copySpeechEval[idx];
+          const ok = norm(val) === norm(s.kr) || (ev?.score || 0) >= 75;
+          const tag = `s2c-${idx}`;
+          const isMic = curMicTarget === tag;
           return `
             <div class="p-3.5 rounded-xl border ${ok ? 'border-[#4c6b22] bg-[#f7ffe0]/50' : 'border-[#e1ebea] bg-white'} space-y-2">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex items-start justify-between gap-2">
                 <div>
                   <div class="kr text-sm font-bold text-[#172b30]">${s.kr}</div>
                   <div class="text-xs text-[#607377]">${s.vi}</div>
                 </div>
-                <button data-gex-spk="${s.kr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer">🔊</button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button data-gex-spk="${s.kr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer" title="Nghe câu mẫu">🔊</button>
+                  <button data-s2c-mic="${idx}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${isMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-primary'}" title="Bấm mic nói thay vì viết">${isMic ? '⏹ Dừng & Chấm' : '🎤 Nói câu này'}</button>
+                </div>
               </div>
-              <input data-s2-copy="${idx}" type="text" value="${val}" placeholder="Gõ lại câu tiếng Hàn ở trên..." class="w-full px-3 py-1.5 text-sm kr border rounded-xl ${ok ? 'border-[#4c6b22] font-bold text-[#4c6b22]' : 'border-[#e1ebea]'}" />
+              <input data-s2-copy="${idx}" type="text" value="${val}" placeholder="Gõ lại hoặc bấm 🎤 Nói câu này thay vì viết..." class="w-full px-3 py-1.5 text-sm kr border rounded-xl ${ok ? 'border-[#4c6b22] font-bold text-[#4c6b22]' : 'border-[#e1ebea]'}" />
+              ${isMic ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe bạn nói câu này... <span id="cur-s2c-interim-${idx}" class="kr text-[#2b1d23]"></span></div>` : ''}
+              ${ev ? renderSpeechEvalCardHTML(ev, { compact: true }) : ''}
             </div>
           `;
         }).join('')}
@@ -607,6 +706,46 @@ function renderS2GrammarCopy(el, data, container, ctx) {
     </div>
   `;
   el.querySelectorAll('[data-gex-spk]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.gexSpk, 0.88)));
+  el.querySelectorAll('[data-speak-word]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78)));
+  el.querySelectorAll('[data-gex-mic]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const key = b.dataset.gexMic;
+      const [gi, ei] = key.split('-').map(Number);
+      const ex = data.grammars?.[gi]?.examples?.[ei];
+      if (!ex) return;
+      toggleCurriculumMic({
+        tag: `gex-${key}`,
+        expectedKr: ex.kr,
+        interimId: `cur-gex-interim-${key}`,
+        continuous: false,
+        onEvaluated: (_t, ev) => {
+          grammarExSpeechEval[key] = ev;
+        },
+        container,
+        ctx
+      });
+    })
+  );
+  el.querySelectorAll('[data-s2c-mic]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const idx = Number(b.dataset.s2cMic);
+      const s = data.copySentences[idx];
+      if (!s) return;
+      toggleCurriculumMic({
+        tag: `s2c-${idx}`,
+        expectedKr: s.kr,
+        interimId: `cur-s2c-interim-${idx}`,
+        continuous: false,
+        onEvaluated: (t, ev) => {
+          copySpeechEval[idx] = ev;
+          if (t) sentenceTyped[idx] = t;
+          if (ev.score >= 75) ctx.showToast(`✓ Đọc chuẩn câu ngữ pháp (${ev.score}%)!`, 'success');
+        },
+        container,
+        ctx
+      });
+    })
+  );
   el.querySelectorAll('[data-s2-copy]').forEach((inp) =>
     inp.addEventListener('input', (e) => {
       const idx = Number(inp.dataset.s2Copy);
@@ -621,36 +760,57 @@ function renderS2GrammarCopy(el, data, container, ctx) {
 
 function renderS3Speaking(el, data, container, ctx) {
   const fullDlgKr = (data.speakingDialogues?.[0]?.lines || []).map((l) => l.kr).join(' ');
+  const totalLines = (data.speakingDialogues || []).reduce((acc, d) => acc + (d.lines?.length || 0), 0);
+  const doneLines = Object.values(s3LineSpeechEval).filter((ev) => (ev?.score || 0) >= 60).length;
+  const isAllMic = curMicTarget === 's3-all';
+
   el.innerHTML = `
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">Phần 3 · Luyện nói (말하기)</span>
-          <h3 class="font-extrabold text-base text-[#172b30] mt-1">Nghe hội thoại mẫu trong sách & Bấm mic nói theo</h3>
+          <h3 class="font-extrabold text-base text-[#172b30] mt-1">Nghe & Bấm mic chấm phát âm từng câu (${doneLines}/${totalLines} câu đạt)</h3>
         </div>
-        <button id="s3-mic-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${s3MicActive ? 'bg-[#a83d5d] text-white recording-pulse' : 'hn-btn-primary'}">
-          ${s3MicActive ? '⏹ Dừng thu & Chấm' : '🎤 Bấm mic tự nói thử'}
+        <button id="s3-mic-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${isAllMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-primary'}">
+          ${isAllMic ? '⏹ Dừng & Chấm cả đoạn' : '🎤 Chấm cả hội thoại'}
         </button>
       </div>
-      ${s3MicActive ? `<div class="p-3 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#a83d5d] font-semibold">🎙️ Đang nghe giọng tiếng Hàn... <span id="s3-live-interim" class="kr text-[#2b1d23]">(Đọc câu hội thoại rồi bấm ⏹ Dừng)</span></div>` : ''}
+      ${isAllMic ? `<div class="p-3 rounded-xl bg-[#fdebf0] border border-[#fcb7c7] text-xs text-[#a43d5d] font-semibold">🎙️ Đang nghe cả hội thoại... <span id="s3-live-interim" class="kr text-[#2b1d23]">(Đọc các câu hội thoại rồi bấm ⏹ Dừng)</span></div>` : ''}
       ${s3SpeechEval ? renderSpeechEvalCardHTML(s3SpeechEval, { compact: true }) : (speakingFeedback ? `<div class="p-3 rounded-xl badge-sage text-xs">🎤 Máy nghe được bạn nói: <strong class="kr">${speakingFeedback}</strong></div>` : '')}
       ${data.speakingDialogues.map((d, di) => `
         <div class="p-4 rounded-2xl border border-[#e1ebea] bg-[#f9fbfb] space-y-2.5">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <span class="font-bold text-sm text-[#15535e]">${d.title}</span>
             <button data-sp-all="${di}" class="hn-btn-soft px-3 py-1 text-xs cursor-pointer">🔊 Nghe cả hội thoại</button>
           </div>
-          ${d.lines.map((l) => `
-            <div class="p-3 rounded-xl bg-white border border-[#e1ebea] flex items-start justify-between gap-2">
-              <div>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full badge-teal">${l.speaker}</span>
-                <div class="kr text-sm font-bold text-[#172b30] mt-1">${makeInteractiveKorean(l.kr)}</div>
-                <div class="kr text-xs text-[#15535e]">[${analyzePhonetics(l.kr).phonetic}]</div>
-                <div class="text-xs text-[#607377]">${l.vi}</div>
+          ${d.lines.map((l, li) => {
+            const key = `${di}-${li}`;
+            const tag = `s3-${key}`;
+            const isLineMic = curMicTarget === tag;
+            const ev = s3LineSpeechEval[key];
+            const passed = (ev?.score || 0) >= 60;
+            return `
+              <div class="p-3 rounded-xl bg-white border ${passed ? 'border-[#4c6b22] bg-[#f7ffe0]/40' : 'border-[#e1ebea]'} space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full badge-teal">${l.speaker}</span>
+                      ${ev ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${passed ? 'badge-sage' : 'badge-amber'}">${ev.score}%</span>` : ''}
+                    </div>
+                    <div class="kr text-sm font-bold text-[#172b30] mt-1">${makeInteractiveKorean(l.kr)}</div>
+                    <div class="kr text-xs text-[#15535e]">[${analyzePhonetics(l.kr).phonetic}]</div>
+                    <div class="text-xs text-[#607377]">${l.vi}</div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-sp-line="${l.kr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer" title="Nghe câu mẫu">🔊</button>
+                    <button data-sp-line-mic="${key}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${isLineMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-primary'}" title="Bấm mic nói & chấm từng câu">${isLineMic ? '⏹ Dừng & Chấm' : '🎤 Nói câu này'}</button>
+                  </div>
+                </div>
+                ${isLineMic ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe câu của ${l.speaker}... <span id="s3-line-interim-${key}" class="kr text-[#2b1d23]"></span></div>` : ''}
+                ${ev ? renderSpeechEvalCardHTML(ev, { compact: true }) : ''}
               </div>
-              <button data-sp-line="${l.kr}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer">🔊</button>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       `).join('')}
     </div>
@@ -660,33 +820,37 @@ function renderS3Speaking(el, data, container, ctx) {
   );
   el.querySelectorAll('[data-sp-line]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.spLine, 0.88)));
   el.querySelectorAll('[data-speak-word]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78)));
+  el.querySelectorAll('[data-sp-line-mic]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const key = b.dataset.spLineMic;
+      const [di, li] = key.split('-').map(Number);
+      const line = data.speakingDialogues?.[di]?.lines?.[li];
+      if (!line) return;
+      toggleCurriculumMic({
+        tag: `s3-${key}`,
+        expectedKr: line.kr,
+        interimId: `s3-line-interim-${key}`,
+        continuous: false,
+        onEvaluated: (_t, ev) => {
+          s3LineSpeechEval[key] = ev;
+        },
+        container,
+        ctx
+      });
+    })
+  );
   document.getElementById('s3-mic-btn')?.addEventListener('click', () => {
-    if (s3MicActive) {
-      s3MicHandle?.stop();
-      s3MicActive = false;
-      return;
-    }
-    s3MicActive = true;
-    renderCurriculum(container, ctx);
-    let capturedUrl = null;
-    s3MicHandle = startKoreanRecognition({
+    toggleCurriculumMic({
+      tag: 's3-all',
+      expectedKr: fullDlgKr,
+      interimId: 's3-live-interim',
       continuous: true,
-      onInterim: (txt) => {
-        const live = document.getElementById('s3-live-interim');
-        if (live) live.textContent = `"${txt}"`;
+      onEvaluated: (t, ev) => {
+        if (t) speakingFeedback = t;
+        s3SpeechEval = ev;
       },
-      onAudioReady: (url) => { capturedUrl = url; },
-      onResult: (t, url) => {
-        speakingFeedback = t;
-        s3SpeechEval = evaluateReadingSpeech(fullDlgKr || t, t, url || capturedUrl);
-      },
-      onError: (m) => ctx.showToast(m, 'error'),
-      onEnd: (url) => {
-        if (url && !s3SpeechEval) s3SpeechEval = evaluateReadingSpeech(fullDlgKr, '', url);
-        s3MicActive = false;
-        s3MicHandle = null;
-        renderCurriculum(container, ctx);
-      }
+      container,
+      ctx
     });
   });
 }
@@ -1161,6 +1325,12 @@ function renderLessonsGrid(el, lessons, ctx) {
       workbookTyped = {};
       workbookChecked = false;
       speakingFeedback = '';
+      s3SpeechEval = null;
+      vocabSpeechEval = {};
+      grammarExSpeechEval = {};
+      copySpeechEval = {};
+      s3LineSpeechEval = {};
+      stopCurMic();
       renderCurriculum(el.closest('#app-main'), ctx);
     })
   );
