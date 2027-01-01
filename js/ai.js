@@ -358,28 +358,88 @@ Trả về JSON:
   };
 }
 
-// 3. Grade Sentence (Đặt câu / Tự viết lại câu)
+// Helper: check common Korean particle patchim mismatches (은/는, 이/가, 을/를, 이에요/예요)
+function checkKoreanParticleErrors(text) {
+  const issues = [];
+  const hasBatchim = (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code < 0xAC00 || code > 0xD7A3) return null;
+    return (code - 0xAC00) % 28 !== 0;
+  };
+  const tokens = (text || '').split(/\s+/).filter(Boolean);
+  for (const tok of tokens) {
+    const clean = tok.replace(/[.!?,~"'()]/g, '');
+    if (clean.length < 2) continue;
+    const prev = clean[clean.length - 2];
+    const last = clean[clean.length - 1];
+    const b = hasBatchim(prev);
+    if (b === null) continue;
+    if (clean.endsWith('이에요') && clean.length >= 4) {
+      const b2 = hasBatchim(clean[clean.length - 4]);
+      if (b2 === false) {
+        issues.push({
+          issue: `Sai đuôi "${clean}"`,
+          fix: `${clean.slice(0, -3)}예요`,
+          reason: `Chữ "${clean[clean.length - 4]}" không có patchim nên dùng 예요 (không dùng 이에요).`
+        });
+      }
+      continue;
+    }
+    if (clean.endsWith('예요') && clean.length >= 3) {
+      const b2 = hasBatchim(clean[clean.length - 3]);
+      if (b2 === true) {
+        issues.push({
+          issue: `Sai đuôi "${clean}"`,
+          fix: `${clean.slice(0, -2)}이에요`,
+          reason: `Chữ "${clean[clean.length - 3]}" có patchim nên dùng 이에요 (không dùng 예요).`
+        });
+      }
+      continue;
+    }
+    if (last === '은' && b === false && !/(좋은|작은|많은|적은|높은|낮은|먹은|입은|읽은|받은|짧은|넓은|좁은|같은|검은|붉은|맑은)$/.test(clean)) {
+      // Skip common adjective/verb modifiers; flag obvious pronoun/noun + 은
+      if (/^(저은|나은|너은|그거은|이거은|저거은|여기은|거기은|어머니은|아버지은|의사은|가수은|친구은|학교은|회사은|카페은|커피은|우유은|주스은|사과은)$/.test(clean)) {
+        issues.push({ issue: `Sai tiểu từ "${clean}"`, fix: `${clean.slice(0, -1)}는`, reason: `"${prev}" không có patchim nên phải dùng 는.` });
+      }
+    }
+    if (last === '을' && b === false) {
+      issues.push({ issue: `Sai tiểu từ tân ngữ "${clean}"`, fix: `${clean.slice(0, -1)}를`, reason: `"${prev}" không có patchim nên phải dùng 를 (không dùng 을).` });
+    }
+    if (last === '를' && b === true) {
+      issues.push({ issue: `Sai tiểu từ tân ngữ "${clean}"`, fix: `${clean.slice(0, -1)}을`, reason: `"${prev}" có patchim nên phải dùng 을 (không dùng 를).` });
+    }
+  }
+  return issues;
+}
+
+// 3. Grade Sentence (Đặt câu / Tự viết lại câu — Chấm đúng/sai câu vừa viết trước, rồi mới gợi ý)
 export async function gradeSentenceAI(targetWord, userSentence) {
   if (hasGeminiKey()) {
     try {
-      return await callGemini(
+      const res = await callGemini(
         `Người học Việt Nam đang tập đặt câu với mục tiêu "${targetWord.korean}" (${targetWord.meaning}).
 Câu người học viết: "${userSentence}"
+Hãy chấm TRƯỚC XEM CÂU NGƯỜI HỌC VIẾT ĐÃ ĐÚNG CHƯA (đúng ngữ pháp, tiểu từ, chia đuôi, đúng nghĩa), SAU ĐÓ mới gợi ý câu tự nhiên hơn.
 Trả về JSON:
 {
   "score": 0-100,
+  "is_correct": "correct" | "almost" | "needs_fix",
+  "verdict_title": "Kết luận ngắn gọn: ✅ Câu bạn viết ĐÚNG rồi! / ⚠️ Gần đúng, cần sửa nhẹ / ❌ Chưa đúng",
+  "verdict_detail": "Nhận xét trực tiếp vào đúng câu người học vừa viết: đúng ở đâu, sai ở đâu",
   "criteria": {"grammar": 0-100, "context": 0-100, "naturalness": 0-100},
   "grammar_fixes": [{"issue": "chỗ sai", "fix": "sửa lại", "reason": "giải thích tiếng Việt"}],
-  "minimal_fix": "câu sửa tối thiểu cho đúng ngữ pháp",
+  "minimal_fix": "câu sửa tối thiểu từ chính câu người học cho đúng ngữ pháp",
+  "suggestion_guide": "Gợi ý nên viết thế nào hoặc mở rộng ý gì cho hay hơn (tiếng Việt)",
   "natural_version": "câu người Hàn nói tự nhiên nhất",
   "natural_vi": "dịch nghĩa tiếng Việt của câu tự nhiên",
   "used_target_words": ["${targetWord.korean}"],
   "error_category": "Ngữ pháp" | "Từ vựng" | "띄어쓰기" | "Độ lịch sự" | "Không có lỗi",
   "comment": "nhận xét khích lệ ngắn gọn bằng tiếng Việt"
 }`,
-        'Bạn là giáo viên tiếng Hàn bản xứ dạy người Việt. Chấm kỹ tiểu từ, chia đuôi, 띄어쓰기 và độ tự nhiên.',
+        'Bạn là giáo viên tiếng Hàn bản xứ dạy người Việt. Luôn nhận xét đúng/sai vào chính câu học viên viết trước, sau đó mới đưa câu gợi ý.',
         true
       );
+      return { ...res, user_text: userSentence.trim(), source: 'gemini' };
     } catch (e) {
       console.warn('Gemini sentence grading fallback:', e);
     }
@@ -390,8 +450,16 @@ Trả về JSON:
   const usedTarget = !rootNoDa || trimmed.includes(targetWord.korean) || (rootNoDa.length >= 1 && trimmed.includes(rootNoDa));
   const hasEnding = /(요|습니다|ㅂ니다|다|네요|어요|아요|해요|까요)[.!?]?$/.test(trimmed);
   const hasSpaces = trimmed.includes(' ');
-  const fixes = [];
+  const hangulCount = (trimmed.match(/[\uAC00-\uD7A3]/g) || []).length;
+  const fixes = [...checkKoreanParticleErrors(trimmed)];
 
+  if (hangulCount < 2) {
+    fixes.push({
+      issue: 'Câu chưa có chữ tiếng Hàn (Hangul)',
+      fix: 'Hãy viết câu bằng chữ Hangul (ví dụ: 저는 학생이에요.)',
+      reason: 'Cần viết bằng tiếng Hàn để chấm ngữ pháp.'
+    });
+  }
   if (!usedTarget) {
     fixes.push({
       issue: `Chưa dùng từ mục tiêu "${targetWord.korean}"`,
@@ -399,7 +467,7 @@ Trả về JSON:
       reason: 'Bài tập yêu cầu vận dụng đúng từ vựng mục tiêu.'
     });
   }
-  if (!hasEnding) {
+  if (hangulCount >= 2 && !hasEnding) {
     fixes.push({
       issue: 'Thiếu đuôi kết thúc câu chuẩn (-아/어요 hoặc -습니다)',
       fix: trimmed + '요.',
@@ -414,15 +482,33 @@ Trả về JSON:
     });
   }
 
-  const score = Math.max(40, Math.min(96, (usedTarget ? 45 : 15) + (hasEnding ? 30 : 10) + (hasSpaces ? 18 : 8)));
+  const score = Math.max(30, Math.min(96, (usedTarget ? 45 : 15) + (hasEnding ? 30 : 10) + (hasSpaces ? 18 : 8) - checkKoreanParticleErrors(trimmed).length * 15));
+  const isCorrect = fixes.length === 0 ? 'correct' : (score >= 70 ? 'almost' : 'needs_fix');
+  const verdictTitle = isCorrect === 'correct'
+    ? '✅ Câu bạn viết ĐÚNG cấu trúc tiếng Hàn rồi!'
+    : isCorrect === 'almost'
+      ? `⚠️ Câu bạn viết GẦN ĐÚNG — cần sửa ${fixes.length} chỗ nhỏ bên dưới`
+      : `❌ Câu bạn viết CHƯA ĐÚNG — có ${fixes.length} lỗi cần sửa trước`;
+  const verdictDetail = isCorrect === 'correct'
+    ? `Câu "${trimmed}" đã có đủ từ mục tiêu, tiểu từ hợp lý và đuôi kết thúc câu chuẩn.`
+    : `Chấm trực tiếp câu "${trimmed}": ${fixes.map((f) => f.issue).join('; ')}.`;
+
   const naturalExample = targetWord.examples?.[0]?.kr || `오늘 ${targetWord.korean}에 대해 배웠어요.`;
   const naturalVi = targetWord.examples?.[0]?.vi || `Hôm nay tôi đã học về "${targetWord.meaning}".`;
+  const suggestionGuide = isCorrect === 'correct'
+    ? 'Câu của bạn đã chuẩn! Bạn có thể thêm thời gian (오늘/어제/주말에) hoặc địa điểm (학교에서/집에서) để câu phong phú hơn như mẫu gợi ý bên dưới.'
+    : 'Sau khi sửa các lỗi trên trong chính câu của bạn, hãy tham khảo cách diễn đạt tự nhiên dưới đây để tập viết thêm 1 câu tương tự.';
 
   return {
     source: 'offline',
+    user_text: trimmed,
+    is_correct: isCorrect,
+    verdict_title: verdictTitle,
+    verdict_detail: verdictDetail,
+    suggestion_guide: suggestionGuide,
     score,
     criteria: {
-      grammar: hasEnding ? 85 : 55,
+      grammar: hasEnding && checkKoreanParticleErrors(trimmed).length === 0 ? 88 : 55,
       context: usedTarget ? 90 : 40,
       naturalness: hasSpaces && usedTarget ? 82 : 60
     },
@@ -432,9 +518,7 @@ Trả về JSON:
     natural_vi: naturalVi,
     used_target_words: usedTarget ? [targetWord.korean] : [],
     error_category: !usedTarget ? 'Từ vựng' : !hasEnding ? 'Ngữ pháp' : !hasSpaces ? '띄어쓰기' : 'Không có lỗi',
-    comment: fixes.length === 0
-      ? 'Câu rõ ràng, đúng cấu trúc lịch sự!'
-      : 'Bạn đã đặt câu rất tốt! Hãy xem các góp ý bên dưới để câu tự nhiên hơn.'
+    comment: verdictDetail
   };
 }
 
@@ -558,28 +642,38 @@ Trả về JSON:
 }
 
 // 6. Writing Evaluator (Instant built-in Korean grader + optional Gemini deep grading)
+// Always grades the user's OWN writing first (Đúng / Gần đúng / Chưa đúng + per-sentence check), then gives suggestions!
 export async function gradeWritingAI(promptObj, text) {
   if (hasGeminiKey()) {
     try {
       const res = await callGemini(
-        `Chấm bài viết đoạn văn tiếng Hàn theo đề: "${promptObj.title}" (${promptObj.level || 'Sơ-Trung cấp'}).
+        `Chấm bài viết tiếng Hàn theo đề: "${promptObj.title}" (${promptObj.level || 'Sơ-Trung cấp'}).
 Yêu cầu: ${promptObj.guide || 'Viết đoạn văn tiếng Hàn đúng ngữ pháp, tự nhiên.'}
-Bài viết của học viên:
+Bài viết thực tế của học viên:
 "${text}"
+
+QUAN TRỌNG:
+1. Chấm TRƯỚC XEM CHÍNH BÀI VIẾT CỦA HỌC VIÊN ĐÃ ĐÚNG CHƯA (đúng ngữ pháp, tiểu từ, khoảng trắng, đúng yêu cầu đề), đánh giá từng câu học viên viết.
+2. SAU ĐÓ mới đưa ra gợi ý nên viết thêm gì / cách viết tự nhiên hơn.
 
 Trả về JSON:
 {
   "score": 0-100,
+  "is_correct": "correct" | "almost" | "needs_fix",
+  "verdict_title": "✅ Bài viết của bạn ĐÚNG rồi! / ⚠️ Gần đúng (cần sửa nhẹ) / ❌ Chưa đúng yêu cầu",
+  "verdict_detail": "Nhận xét trực tiếp vào chính bài học viên vừa viết: câu nào đúng, chỗ nào sai",
+  "sentence_checks": [{"sentence": "câu học viên viết", "ok": true, "feedback": "đúng hay sai ở đâu (tiếng Việt)"}],
   "spacing_notes": "nhận xét chi tiết về lỗi khoảng trắng (띄어쓰기)",
   "ending_consistency": "nhận xét sự nhất quán đuôi câu",
   "grammar_fixes": [{"issue":"đoạn sai","fix":"sửa lại","reason":"lý do"}],
+  "suggestion_guide": "Gợi ý bước tiếp theo: nên viết thêm ý gì hoặc cách diễn đạt nào cho hay hơn",
   "natural_version": "đoạn văn viết lại tự nhiên như người bản xứ",
-  "error_category": "띄어쓰기" | "Ngữ pháp" | "Độ lịch sự" | "Từ vựng"
+  "error_category": "띄어쓰기" | "Ngữ pháp" | "Độ lịch sự" | "Từ vựng" | "Đạt chuẩn"
 }`,
-        'Bạn là giáo viên chấm viết TOPIK chuyên nghiệp cho người Việt.',
+        'Bạn là giáo viên chấm viết TOPIK chuyên nghiệp cho người Việt. Luôn chấm đúng/sai vào bài học viên viết trước rồi mới gợi ý.',
         true
       );
-      return { ...res, source: 'gemini' };
+      return { ...res, user_text: (text || '').trim(), source: 'gemini' };
     } catch (e) {
       console.warn('Gemini writing fallback:', e);
     }
@@ -597,6 +691,7 @@ Trả về JSON:
   const tokens = trimmed.split(/\s+/).filter(Boolean);
   const longNoSpace = tokens.filter((tok) => tok.length >= 9);
   const detachedParticles = tokens.filter((tok) => /^(은|는|이|가|을|를|에|에서|도|만|부터|까지)$/.test(tok));
+  const particleIssues = checkKoreanParticleErrors(trimmed);
 
   const keywords = Array.isArray(promptObj?.keywords) ? promptObj.keywords : [];
   const usedKeywords = keywords.filter((kw) => {
@@ -605,7 +700,27 @@ Trả về JSON:
   });
   const missingKeywords = keywords.filter((kw) => !usedKeywords.includes(kw));
 
-  const fixes = [];
+  // Evaluate EACH sentence the user actually wrote
+  const sentenceChecks = sentences.map((sent) => {
+    const sHangul = (sent.match(/[\uAC00-\uD7A3]/g) || []).length;
+    const sEnd = /(습니다|ㅂ니다|습니까|ㅂ니까|아요|어요|해요|예요|이에요|요|세요|는다|ㄴ다|다)$/.test(sent);
+    const sDetached = sent.split(/\s+/).filter((tok) => /^(은|는|이|가|을|를|에|에서|도|만)$/.test(tok));
+    const sPartErr = checkKoreanParticleErrors(sent);
+    const errs = [];
+    if (sHangul < 2) errs.push('chưa có chữ tiếng Hàn');
+    if (sHangul >= 2 && !sEnd) errs.push('thiếu đuôi kết thúc câu (-아/어요 hoặc -습니다)');
+    if (sDetached.length) errs.push(`tiểu từ "${sDetached.join(', ')}" bị viết rời`);
+    if (sPartErr.length) errs.push(sPartErr.map((p) => `${p.issue} → ${p.fix}`).join('; '));
+    return {
+      sentence: sent,
+      ok: errs.length === 0,
+      feedback: errs.length === 0
+        ? 'Đúng cấu trúc & tiểu từ cơ bản!'
+        : `Cần sửa: ${errs.join('; ')}.`
+    };
+  });
+
+  const fixes = [...particleIssues];
   if (hangulChars < 5) {
     fixes.push({
       issue: 'Bài viết còn ít chữ tiếng Hàn (Hangul)',
@@ -653,7 +768,22 @@ Trả về JSON:
   score -= fixes.length * 11;
   if (sentences.length >= 2 && hangulChars >= 20) score += 4;
   if (usedKeywords.length >= 2) score += 4;
-  score = Math.max(35, Math.min(98, score));
+  score = Math.max(30, Math.min(98, score));
+
+  const okSentenceCount = sentenceChecks.filter((s) => s.ok).length;
+  const isCorrect = fixes.length === 0 ? 'correct' : (score >= 72 ? 'almost' : 'needs_fix');
+  const verdictTitle = isCorrect === 'correct'
+    ? `✅ Bài viết của bạn ĐÚNG rồi! (${okSentenceCount}/${sentenceChecks.length || 1} câu đạt chuẩn)`
+    : isCorrect === 'almost'
+      ? `⚠️ Bài viết GẦN ĐÚNG (${okSentenceCount}/${sentenceChecks.length || 1} câu đạt) — sửa nhẹ ${fixes.length} chỗ bên dưới`
+      : `❌ Bài viết CHƯA ĐÚNG (${okSentenceCount}/${sentenceChecks.length || 1} câu đạt) — cần sửa ${fixes.length} lỗi trước`;
+  const verdictDetail = isCorrect === 'correct'
+    ? `Các câu bạn viết đã đúng ngữ pháp, nhất quán đuôi câu và khoảng trắng hợp lý.`
+    : `Điểm cần sửa ngay trong bài bạn vừa viết: ${fixes.slice(0, 3).map((f) => f.issue).join('; ')}.`;
+
+  const suggestionGuide = missingKeywords.length
+    ? `Sau khi kiểm tra/sửa bài của bạn, bạn nên viết mở rộng thêm với các từ khoá của bài: ${missingKeywords.slice(0, 4).join(', ')} (hoặc tham khảo đoạn mẫu tự nhiên bên dưới).`
+    : 'Bài bạn viết đã bám sát chủ đề! Bạn có thể đối chiếu thêm với đoạn mẫu bên dưới để học cách nối câu tự nhiên như người Hàn.';
 
   const spacingParts = [];
   if (detachedParticles.length) spacingParts.push(`Phát hiện tiểu từ viết rời (${detachedParticles.join(', ')}) — cần viết dính sau danh từ.`);
@@ -661,6 +791,12 @@ Trả về JSON:
 
   return {
     source: 'builtin',
+    user_text: trimmed,
+    is_correct: isCorrect,
+    verdict_title: verdictTitle,
+    verdict_detail: verdictDetail,
+    sentence_checks: sentenceChecks,
+    suggestion_guide: suggestionGuide,
     score,
     used_keywords: usedKeywords,
     spacing_notes: spacingParts.length

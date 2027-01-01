@@ -57,10 +57,32 @@ export function renderWriting(container, ctx) {
 
         ${result ? `
           <div class="p-4 rounded-2xl border border-[#e1ebea] bg-[#f9fbfb] space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="font-extrabold text-base text-[#15535e]">Điểm bài viết: ${result.score} / 100</div>
-              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-teal">${result.error_category || 'Nhận xét'} ${result.source === 'gemini' ? '· Gemini' : '· Chấm tức thì'}</span>
+            <!-- Bước 1: Chấm đúng bài bạn vừa viết -->
+            <div class="p-3.5 rounded-xl border ${
+              result.is_correct === 'correct'
+                ? 'bg-[#edf7f1] border-[#b6dfc6] text-[#1c6b45]'
+                : result.is_correct === 'almost'
+                  ? 'bg-[#fdf7e6] border-[#f0dfa8] text-[#7a5508]'
+                  : 'bg-[#fdebf0] border-[#f3b6c6] text-[#a43d5d]'
+            } space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-extrabold text-sm sm:text-base">Bước 1 · ${result.verdict_title || `Điểm bài viết: ${result.score} / 100`}</div>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/80 text-[#172b30] tabular-nums">${result.score} / 100</span>
+              </div>
+              ${result.verdict_detail ? `<div class="text-xs opacity-95">${result.verdict_detail}</div>` : ''}
             </div>
+
+            ${(result.sentence_checks || []).length ? `
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-bold text-[#172b30] uppercase">Chấm chi tiết từng câu bạn viết</div>
+                ${result.sentence_checks.map((sc, i) => `
+                  <div class="p-2.5 rounded-xl border text-xs ${sc.ok ? 'bg-[#f7ffe0]/50 border-[#cde0a8]' : 'bg-[#fdebf0]/60 border-[#f3b6c6]'}">
+                    <div class="kr font-bold text-[#172b30]">${sc.ok ? '✓' : '✗'} Câu ${i + 1}: ${sc.sentence}</div>
+                    <div class="${sc.ok ? 'text-[#4c6b22]' : 'text-[#a43d5d]'} mt-0.5">${sc.feedback}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div class="p-3 rounded-xl bg-white border border-[#e1ebea]">
@@ -82,11 +104,13 @@ export function renderWriting(container, ctx) {
                   </div>
                 `).join('')}
               </div>
-            ` : `<div class="p-2.5 rounded-xl badge-sage text-xs font-bold">✓ Bài viết sạch lỗi cơ bản về khoảng trắng và đuôi câu!</div>`}
+            ` : ''}
 
-            <div class="p-3.5 rounded-xl bg-[#edf7f1] border border-[#c7e6d4]">
-              <div class="text-xs font-bold text-[#1c6b45] uppercase mb-1">Đoạn văn viết lại tự nhiên như người bản xứ</div>
-              <div class="kr text-sm text-[#172b30] leading-relaxed">${result.natural_version}</div>
+            <!-- Bước 2: Gợi ý nên viết gì / Cách viết tự nhiên hơn -->
+            <div class="p-3.5 rounded-xl bg-[#edf7f1] border border-[#c7e6d4] space-y-1.5">
+              <div class="text-xs font-bold text-[#1c6b45] uppercase">💡 Bước 2 · Gợi ý nên viết gì / Cách viết tự nhiên hơn</div>
+              ${result.suggestion_guide ? `<div class="text-xs text-[#172b30]">${result.suggestion_guide}</div>` : ''}
+              <div class="p-2.5 rounded-lg bg-white border border-[#c7e6d4] kr text-sm text-[#172b30] leading-relaxed">${result.natural_version}</div>
             </div>
           </div>
         ` : ''}

@@ -8,6 +8,7 @@ import { HANGUL_STARTER, KCULTURE_BITES, GRAMMAR_LIST } from '../data.js';
 import { TEXTBOOK_SLIDES, VOCAB_IMAGES } from '../data_extra.js';
 import { FULL_TEXTBOOK_LESSONS } from '../textbook_full.js';
 import { SEOUL_LESSON_LIST, SEOUL_FULL_TEXTBOOK } from '../seoul_textbook_full.js';
+import { SEOUL_OFFICIAL_PDFS, SEOUL_WORKBOOK_EXERCISES } from '../seoul_workbook_exercises.js';
 import { SEOUL_K1_LECTURES } from '../seoul_k1_lectures.js';
 import { speakKorean, startKoreanRecognition, gradeWritingAI } from '../ai.js';
 import { evaluateReadingSpeech, renderSpeechEvalCardHTML } from '../reading_analyzer.js';
@@ -17,7 +18,7 @@ let textbookTrack = 'tonghop'; // 'tonghop' | 'seoul'
 let activeTab = '1';
 let cultureIdx = 0;
 let showBookPage = false; // Show textbook page / PDF alongside the 7 slides!
-let bookPageMode = 'ebook'; // 'ebook' | 'pdf'
+let bookPageMode = 'ebook'; // 'ebook' | 'pdf' | 'wbpdf'
 let bookPageSize = 'md'; // 'sm' | 'md' | 'lg'
 let localBookPdfUrls = {}; // { [bookKey]: blobUrl }
 
@@ -37,9 +38,12 @@ let wbMcqAnswers = {};
 let wbDialogueTyped = {};
 let wbTranslateTyped = {};
 let workbookChecked = false;
+let s1DrillChecked = false;
+let s2DrillChecked = false;
+let s3DrillChecked = false;
 let speakingFeedback = '';
 let s3SpeechEval = null;
-let curMicTarget = null; // e.g. 'v-0', 'gex-0-1', 's2c-0', 's3-0-1', 's3-all'
+let curMicTarget = null; // e.g. 'v-0', 'gex-0-1', 's2c-0', 's3-0-1', 's3-all', 'wbtr-0'
 let curMicHandle = null;
 let vocabSpeechEval = {}; // { [idx]: evalObj }
 let grammarExSpeechEval = {}; // { ['gi-ei']: evalObj }
@@ -96,7 +100,21 @@ function getAllCombinedLessons() {
 
 function getFullTextbookLesson(lesson) {
   if (SEOUL_FULL_TEXTBOOK[lesson.id]) {
-    return SEOUL_FULL_TEXTBOOK[lesson.id];
+    const base = SEOUL_FULL_TEXTBOOK[lesson.id];
+    const wbExtra = SEOUL_WORKBOOK_EXERCISES[lesson.id];
+    if (!wbExtra) return base;
+    return {
+      ...base,
+      unitLabel: wbExtra.unitLabel,
+      subLessons: wbExtra.subLessons,
+      wbPages: wbExtra.wbPages,
+      sbPdf: wbExtra.sbPdf,
+      wbPdf: wbExtra.wbPdf,
+      wbVocabMCQ: wbExtra.wbVocabMCQ?.length ? wbExtra.wbVocabMCQ : (base.wbVocabMCQ || []),
+      workbook: wbExtra.workbook?.length ? wbExtra.workbook : (base.workbook || []),
+      wbDialogues: wbExtra.wbDialogues?.length ? wbExtra.wbDialogues : (base.wbDialogues || []),
+      wbTranslate: wbExtra.wbTranslate?.length ? wbExtra.wbTranslate : (base.wbTranslate || [])
+    };
   }
   if (FULL_TEXTBOOK_LESSONS[lesson.id]) {
     return FULL_TEXTBOOK_LESSONS[lesson.id];
@@ -325,16 +343,6 @@ export function renderCurriculum(container, ctx) {
   });
 }
 
-// Map Seoul 1A lessons to their real Google Drive Slide PDFs automatically
-const SEOUL_DEFAULT_PDFS = {
-  'seoul-1a-1': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b5')?.slideEmbed || '',
-  'seoul-1a-2': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b6')?.slideEmbed || '',
-  'seoul-1a-3': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b8')?.slideEmbed || '',
-  'seoul-1a-4': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b7')?.slideEmbed || '',
-  'seoul-1a-5': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b10')?.slideEmbed || '',
-  'seoul-1a-6': SEOUL_K1_LECTURES.find((l) => l.id === 'k1-b9')?.slideEmbed || ''
-};
-
 function toDrivePdfEmbed(raw) {
   const s = (raw || '').trim();
   if (!s) return '';
@@ -347,19 +355,24 @@ function renderBookPagePanelHTML(lesson, data) {
   const bookKey = lesson.book || lesson.id;
   const savedMap = store.state.settings.textbookPdfs || {};
   const customRaw = savedMap[lesson.id] || savedMap[bookKey] || '';
-  const defaultPdf = SEOUL_DEFAULT_PDFS[lesson.id] || '';
+  const isSeoul1A = lesson.book === 'seoul-1a' || lesson.id?.startsWith('seoul-1a');
+  const isSeoul1B = lesson.book === 'seoul-1b' || lesson.id?.startsWith('seoul-1b');
+  const defaultSbPdf = data.sbPdf || (isSeoul1A ? SEOUL_OFFICIAL_PDFS.sb1a : isSeoul1B ? SEOUL_OFFICIAL_PDFS.sb1b : '');
+  const defaultWbPdf = data.wbPdf || (isSeoul1A ? SEOUL_OFFICIAL_PDFS.wb1a : isSeoul1B ? SEOUL_OFFICIAL_PDFS.wb1b : '');
   const localPdf = localBookPdfUrls[lesson.id] || localBookPdfUrls[bookKey] || '';
-  const activePdfEmbed = localPdf || (customRaw ? toDrivePdfEmbed(customRaw) : defaultPdf);
-  const frameH = bookPageSize === 'sm' ? 'h-[260px]' : bookPageSize === 'md' ? 'h-[380px] sm:h-[440px]' : 'h-[560px]';
+  const activeSbEmbed = localPdf || (customRaw ? toDrivePdfEmbed(customRaw) : defaultSbPdf);
+  const activeWbEmbed = defaultWbPdf || activeSbEmbed;
+  const frameH = bookPageSize === 'sm' ? 'h-[280px]' : bookPageSize === 'md' ? 'h-[400px] sm:h-[460px]' : 'h-[580px]';
 
   return `
     <div class="hn-card p-4 border-2 border-[#15535e]/40 bg-[#fdfbf7] space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e8dfd1]">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs font-extrabold text-[#15535e]">📖 Trang sách — ${data.bookRef}</span>
-          <div class="inline-flex rounded-lg border border-[#e1ebea] bg-white overflow-hidden text-[11px]">
-            <button data-bp-mode="ebook" class="px-2.5 py-1 font-bold cursor-pointer ${bookPageMode === 'ebook' ? 'bg-[#15535e] text-white' : 'text-[#607377]'}">📄 Trang sách điện tử</button>
-            <button data-bp-mode="pdf" class="px-2.5 py-1 font-bold cursor-pointer ${bookPageMode === 'pdf' ? 'bg-[#15535e] text-white' : 'text-[#607377]'}">📑 PDF sách gốc ${activePdfEmbed ? '✓' : ''}</button>
+          <div class="inline-flex flex-wrap rounded-lg border border-[#e1ebea] bg-white overflow-hidden text-[11px]">
+            <button data-bp-mode="ebook" class="px-2.5 py-1 font-bold cursor-pointer ${bookPageMode === 'ebook' ? 'bg-[#15535e] text-white' : 'text-[#607377]'}">📄 Sách điện tử</button>
+            <button data-bp-mode="pdf" class="px-2.5 py-1 font-bold cursor-pointer ${bookPageMode === 'pdf' ? 'bg-[#15535e] text-white' : 'text-[#607377]'}">📖 PDF Giáo trình ${activeSbEmbed ? '✓' : ''}</button>
+            ${defaultWbPdf ? `<button data-bp-mode="wbpdf" class="px-2.5 py-1 font-bold cursor-pointer ${bookPageMode === 'wbpdf' ? 'bg-[#a43d5d] text-white' : 'text-[#607377]'}">📘 PDF Sách bài tập ✓</button>` : ''}
           </div>
         </div>
         <div class="flex items-center gap-1.5 text-[11px]">
@@ -371,6 +384,13 @@ function renderBookPagePanelHTML(lesson, data) {
           <button id="tb-close-book" class="hn-btn-outline px-2 py-1 text-[11px] cursor-pointer">✕ Ẩn sách</button>
         </div>
       </div>
+
+      ${data.subLessons?.length || data.wbPages ? `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#f4f7f7] border border-[#e1ebea] text-[11px]">
+          <div class="text-[#172b30] kr"><strong>Mục lục sách:</strong> ${(data.subLessons || []).join(' · ')}</div>
+          ${data.wbPages ? `<span class="font-bold text-[#a43d5d]">📍 ${data.wbPages}</span>` : ''}
+        </div>
+      ` : ''}
 
       ${bookPageMode === 'ebook' ? `
         <div class="${frameH} overflow-y-auto pr-1 space-y-3 rounded-xl bg-[#fffef9] border border-[#e8dfd1] p-4 shadow-inner">
@@ -430,24 +450,27 @@ function renderBookPagePanelHTML(lesson, data) {
         </div>
       ` : `
         <div class="space-y-2.5">
-          ${activePdfEmbed ? `
+          ${(bookPageMode === 'wbpdf' ? activeWbEmbed : activeSbEmbed) ? `
             <div class="${frameH} rounded-xl overflow-hidden border border-[#e1ebea] bg-white">
-              <iframe src="${activePdfEmbed}" class="w-full h-full" allow="autoplay"></iframe>
+              <iframe src="${bookPageMode === 'wbpdf' ? activeWbEmbed : activeSbEmbed}" class="w-full h-full" allow="autoplay"></iframe>
             </div>
           ` : `
             <div class="p-4 rounded-xl bg-white border border-dashed border-[#c7d7d9] text-center text-xs text-[#607377] space-y-1.5">
-              <div class="font-bold text-[#172b30]">Chưa gắn file PDF sách gốc cho bộ này</div>
-              <div>Bạn có thể dán link Google Drive PDF sách giấy (Tổng hợp / Seoul) hoặc chọn file <code>.pdf</code> có sẵn trên điện thoại bên dưới — app sẽ tự nhớ cho cả quyển!</div>
+              <div class="font-bold text-[#172b30]">Bộ sách Tiếng Hàn Tổng hợp đang dùng chế độ Sách điện tử tích hợp sẵn</div>
+              <div>Bạn có thể chuyển sang tab <strong>📄 Sách điện tử</strong> ở trên để xem ngay toàn bộ bài học, hoặc mở file <code>.pdf</code> của riêng bạn bên dưới nếu muốn.</div>
             </div>
           `}
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <input id="tb-pdf-url" type="text" value="${customRaw}" placeholder="Dán link Google Drive PDF sách này..." class="flex-1 min-w-[180px] px-3 py-1.5 border border-[#e1ebea] rounded-xl bg-white" />
-            <button id="tb-save-pdf-url" class="hn-btn-primary px-3 py-1.5 cursor-pointer">Lưu link PDF</button>
-            <label class="hn-btn-outline px-3 py-1.5 cursor-pointer">
-              📁 Mở PDF từ máy
-              <input id="tb-local-pdf" type="file" accept="application/pdf" class="hidden" />
-            </label>
-          </div>
+          <details class="text-xs text-[#607377]">
+            <summary class="cursor-pointer font-semibold text-[#15535e]">⚙️ Tuỳ chọn: Mở file PDF khác từ máy hoặc Drive</summary>
+            <div class="flex flex-wrap items-center gap-2 mt-2">
+              <input id="tb-pdf-url" type="text" value="${customRaw}" placeholder="Dán link Google Drive PDF khác (tuỳ chọn)..." class="flex-1 min-w-[180px] px-3 py-1.5 border border-[#e1ebea] rounded-xl bg-white" />
+              <button id="tb-save-pdf-url" class="hn-btn-primary px-3 py-1.5 cursor-pointer">Lưu</button>
+              <label class="hn-btn-outline px-3 py-1.5 cursor-pointer">
+                📁 Mở PDF từ máy
+                <input id="tb-local-pdf" type="file" accept="application/pdf" class="hidden" />
+              </label>
+            </div>
+          </details>
         </div>
       `}
     </div>
@@ -601,6 +624,37 @@ function renderS1Vocab(el, data, container, ctx) {
           `;
         }).join('')}
       </div>
+
+      ${(data.wbVocabMCQ || []).length ? `
+        <div class="pt-4 border-t border-[#e1ebea] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full badge-amber">📝 Bài tập Sách bài tập (Workbook) · Từ vựng</span>
+              <div class="text-xs text-[#607377] mt-1">Làm nhanh ${data.wbVocabMCQ.length} câu trích từ Sách bài tập ngay sau khi học từ vựng ${data.wbPages ? `(${data.wbPages})` : ''}</div>
+            </div>
+            <button id="s1-wb-check" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">${s1DrillChecked ? '✓ Đã chấm' : 'Chấm bài tập Từ vựng'}</button>
+          </div>
+          <div class="space-y-2.5">
+            ${data.wbVocabMCQ.map((m, idx) => `
+              <div class="p-3 rounded-xl border border-[#e1ebea] bg-[#fbfaf8] space-y-2">
+                <div class="font-bold text-xs sm:text-sm text-[#172b30]">${idx + 1}. ${m.q}</div>
+                <div class="grid grid-cols-2 gap-2">
+                  ${m.options.map((opt, oi) => {
+                    const picked = wbMcqAnswers[idx] === oi;
+                    let cls = picked ? 'bg-[#e7f2f3] border-[#15535e] font-bold' : 'bg-white border-[#e1ebea]';
+                    if (s1DrillChecked || workbookChecked) {
+                      if (oi === m.answer) cls = 'bg-[#f7ffe0] border-[#4c6b22] text-[#4c6b22] font-bold';
+                      else if (picked) cls = 'bg-[#fde8ee] border-[#a43d5d] text-[#a43d5d]';
+                    }
+                    return `<button data-s1-wbmcq="${idx}:${oi}" class="p-2 rounded-lg border text-left text-xs sm:text-sm kr cursor-pointer ${cls}">${opt}</button>`;
+                  }).join('')}
+                </div>
+                ${(s1DrillChecked || workbookChecked) ? `<div class="text-xs text-[#607377]">💡 ${m.explain}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
     </div>
   `;
   document.getElementById('s1-listen-all')?.addEventListener('click', () => speakKorean(data.vocab.map((v) => v.kr).join(', '), 0.85));
@@ -636,6 +690,19 @@ function renderS1Vocab(el, data, container, ctx) {
       }
     })
   );
+  el.querySelectorAll('[data-s1-wbmcq]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const [i, oi] = b.dataset.s1Wbmcq.split(':').map(Number);
+      wbMcqAnswers[i] = oi;
+      renderCurriculum(container, ctx);
+    })
+  );
+  document.getElementById('s1-wb-check')?.addEventListener('click', () => {
+    s1DrillChecked = true;
+    const okCnt = (data.wbVocabMCQ || []).filter((m, i) => wbMcqAnswers[i] === m.answer).length;
+    ctx.showToast(`Bài tập Từ vựng: Đúng ${okCnt}/${(data.wbVocabMCQ || []).length} câu!`, okCnt === (data.wbVocabMCQ || []).length ? 'success' : 'info');
+    renderCurriculum(container, ctx);
+  });
 }
 
 function renderS2GrammarCopy(el, data, container, ctx) {
@@ -703,6 +770,46 @@ function renderS2GrammarCopy(el, data, container, ctx) {
           `;
         }).join('')}
       </div>
+
+      ${(data.workbook || []).length ? `
+        <div class="pt-4 border-t border-[#e1ebea] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full badge-amber">📝 Bài tập Sách bài tập (Workbook) · Ngữ pháp (${data.workbook.length} câu)</span>
+              <div class="text-xs text-[#607377] mt-1">Áp dụng ngữ pháp vừa học ngay bằng bài điền tiểu từ & chia đuôi từ Sách bài tập ${data.wbPages ? `(${data.wbPages})` : ''}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="s2-open-kb" class="hn-btn-soft px-2.5 py-1.5 text-xs cursor-pointer">⌨️ Bàn phím Hàn</button>
+              <button id="s2-wb-check" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">${s2DrillChecked ? '✓ Đã chấm' : 'Chấm bài tập Ngữ pháp'}</button>
+            </div>
+          </div>
+          <div class="space-y-2">
+            ${data.workbook.map((b, idx) => {
+              const val = workbookTyped[idx] || '';
+              const ok = val.trim() === b.answer;
+              const checked = s2DrillChecked || workbookChecked;
+              return `
+                <div class="p-3 rounded-xl border border-[#e1ebea] bg-[#fbfaf8] space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-sm kr font-bold text-[#172b30] flex flex-wrap items-center gap-1.5">
+                      <span>${idx + 1}. ${b.before}</span>
+                      <input data-s2-wbinp="${idx}" type="text" value="${val}" placeholder="..." class="w-28 px-2 py-1 text-center text-sm kr border-2 rounded-lg focus:outline-none ${
+                        checked
+                          ? (ok ? 'border-[#4c6b22] bg-[#f7ffe0] text-[#4c6b22]' : 'border-[#a43d5d] bg-[#fde8ee] text-[#a43d5d]')
+                          : 'border-[#15535e] bg-white'
+                      }" />
+                      <span>${b.after}</span>
+                    </div>
+                    <button data-gex-spk="${b.before}${b.answer}${b.after}" class="hn-btn-outline px-2 py-1 text-xs cursor-pointer" title="Nghe câu chuẩn">🔊</button>
+                  </div>
+                  <div class="text-xs text-[#607377]">💡 Gợi ý: ${b.hint}</div>
+                  ${checked ? `<div class="text-xs p-2 rounded-lg ${ok ? 'badge-sage' : 'badge-rose'}">${ok ? '✓ Chính xác!' : `✗ Đáp án: <strong class="kr">${b.answer}</strong>.`} ${b.explain}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
     </div>
   `;
   el.querySelectorAll('[data-gex-spk]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.gexSpk, 0.88)));
@@ -756,6 +863,16 @@ function renderS2GrammarCopy(el, data, container, ctx) {
       }
     })
   );
+  el.querySelectorAll('[data-s2-wbinp]').forEach((inp) =>
+    inp.addEventListener('input', (e) => { workbookTyped[Number(inp.dataset.s2Wbinp)] = e.target.value; })
+  );
+  document.getElementById('s2-open-kb')?.addEventListener('click', () => ctx.toggleKoreanKeyboard(true));
+  document.getElementById('s2-wb-check')?.addEventListener('click', () => {
+    s2DrillChecked = true;
+    const okCnt = (data.workbook || []).filter((b, i) => (workbookTyped[i] || '').trim() === b.answer).length;
+    ctx.showToast(`Bài tập Ngữ pháp: Đúng ${okCnt}/${(data.workbook || []).length} câu!`, okCnt === (data.workbook || []).length ? 'success' : 'info');
+    renderCurriculum(container, ctx);
+  });
 }
 
 function renderS3Speaking(el, data, container, ctx) {
@@ -813,6 +930,41 @@ function renderS3Speaking(el, data, container, ctx) {
           }).join('')}
         </div>
       `).join('')}
+
+      ${(data.wbDialogues || []).length ? `
+        <div class="pt-4 border-t border-[#e1ebea] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full badge-amber">📝 Bài tập Sách bài tập (Workbook) · Hoàn thành hội thoại (${data.wbDialogues.length} đoạn)</span>
+              <div class="text-xs text-[#607377] mt-1">Hoàn thành nhanh hội thoại từ Sách bài tập ngay sau khi luyện nói ${data.wbPages ? `(${data.wbPages})` : ''}</div>
+            </div>
+            <button id="s3-wb-check" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">${s3DrillChecked ? '✓ Đã chấm' : 'Chấm hội thoại'}</button>
+          </div>
+          <div class="space-y-2">
+            ${data.wbDialogues.map((d, idx) => {
+              const val = wbDialogueTyped[idx] || '';
+              const ok = val.trim() === d.answer;
+              const checked = s3DrillChecked || workbookChecked;
+              return `
+                <div class="p-3 rounded-xl border border-[#e1ebea] bg-[#fbfaf8] space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="kr text-sm font-semibold text-[#607377]">${d.a}</div>
+                    <button data-sp-line="${d.a.replace(/^A:\s*/, '')}" class="hn-btn-outline px-2 py-0.5 text-xs cursor-pointer">🔊</button>
+                  </div>
+                  <div class="kr text-sm font-bold text-[#172b30] flex flex-wrap items-center gap-1.5">
+                    <span>${d.bBefore}</span>
+                    <input data-s3-wbdlg="${idx}" type="text" value="${val}" placeholder="..." class="w-28 px-2 py-1 text-center text-sm kr border-2 rounded-lg ${
+                      checked ? (ok ? 'border-[#4c6b22] bg-[#f7ffe0]' : 'border-[#a43d5d] bg-[#fde8ee]') : 'border-[#15535e] bg-white'
+                    }" />
+                    <span>${d.bAfter}</span>
+                  </div>
+                  ${checked ? `<div class="text-xs ${ok ? 'text-[#4c6b22]' : 'text-[#a43d5d]'}">${ok ? '✓ Chuẩn xác!' : `✗ Đáp án: <strong class="kr">${d.answer}</strong>`} — ${d.explain}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
     </div>
   `;
   el.querySelectorAll('[data-sp-all]').forEach((b) =>
@@ -820,6 +972,15 @@ function renderS3Speaking(el, data, container, ctx) {
   );
   el.querySelectorAll('[data-sp-line]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.spLine, 0.88)));
   el.querySelectorAll('[data-speak-word]').forEach((b) => b.addEventListener('click', () => speakKorean(b.dataset.speakWord, 0.78)));
+  el.querySelectorAll('[data-s3-wbdlg]').forEach((inp) =>
+    inp.addEventListener('input', (e) => { wbDialogueTyped[Number(inp.dataset.s3Wbdlg)] = e.target.value; })
+  );
+  document.getElementById('s3-wb-check')?.addEventListener('click', () => {
+    s3DrillChecked = true;
+    const okCnt = (data.wbDialogues || []).filter((d, i) => (wbDialogueTyped[i] || '').trim() === d.answer).length;
+    ctx.showToast(`Bài tập Hội thoại: Đúng ${okCnt}/${(data.wbDialogues || []).length} đoạn!`, okCnt === (data.wbDialogues || []).length ? 'success' : 'info');
+    renderCurriculum(container, ctx);
+  });
   el.querySelectorAll('[data-sp-line-mic]').forEach((b) =>
     b.addEventListener('click', () => {
       const key = b.dataset.spLineMic;
@@ -971,11 +1132,34 @@ function renderS5ReadWrite(el, data, container, ctx) {
         </div>
 
         ${s5WritingEval ? `
-          <div class="p-4 rounded-xl bg-white border border-[#e1ebea] space-y-2.5 text-xs">
-            <div class="flex items-center justify-between">
-              <div class="font-extrabold text-sm text-[#15535e]">Điểm bài viết: ${s5WritingEval.score} / 100</div>
-              <span class="px-2.5 py-0.5 rounded-full font-bold badge-teal">${s5WritingEval.error_category || 'Đã chấm'}</span>
+          <div class="p-4 rounded-xl bg-white border border-[#e1ebea] space-y-3 text-xs">
+            <!-- Bước 1: Chấm đúng bài bạn vừa viết -->
+            <div class="p-3 rounded-xl border ${
+              s5WritingEval.is_correct === 'correct'
+                ? 'bg-[#edf7f1] border-[#b6dfc6] text-[#1c6b45]'
+                : s5WritingEval.is_correct === 'almost'
+                  ? 'bg-[#fdf7e6] border-[#f0dfa8] text-[#7a5508]'
+                  : 'bg-[#fdebf0] border-[#f3b6c6] text-[#a43d5d]'
+            } space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-extrabold text-sm">Bước 1 · ${s5WritingEval.verdict_title || `Điểm bài viết: ${s5WritingEval.score}/100`}</div>
+                <span class="px-2.5 py-0.5 rounded-full font-bold bg-white/80 text-[#172b30] tabular-nums">${s5WritingEval.score} / 100</span>
+              </div>
+              ${s5WritingEval.verdict_detail ? `<div class="text-xs opacity-95">${s5WritingEval.verdict_detail}</div>` : ''}
             </div>
+
+            ${(s5WritingEval.sentence_checks || []).length ? `
+              <div class="space-y-1.5">
+                <div class="font-bold text-[#172b30] uppercase text-[10px]">Chấm chi tiết từng câu bạn viết</div>
+                ${s5WritingEval.sentence_checks.map((sc, i) => `
+                  <div class="p-2.5 rounded-lg border ${sc.ok ? 'bg-[#f7ffe0]/50 border-[#cde0a8]' : 'bg-[#fdebf0]/60 border-[#f3b6c6]'}">
+                    <div class="kr font-bold text-[#172b30]">${sc.ok ? '✓' : '✗'} Câu ${i + 1}: ${sc.sentence}</div>
+                    <div class="text-[11px] ${sc.ok ? 'text-[#4c6b22]' : 'text-[#a43d5d]'} mt-0.5">${sc.feedback}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div class="p-2.5 rounded-lg bg-[#f9fbfb] border border-[#e1ebea]">
                 <div class="font-bold text-[#172b30]">📏 Khoảng trắng (띄어쓰기)</div>
@@ -986,6 +1170,7 @@ function renderS5ReadWrite(el, data, container, ctx) {
                 <div class="text-[#607377] mt-0.5">${s5WritingEval.ending_consistency}</div>
               </div>
             </div>
+
             ${s5WritingEval.grammar_fixes?.length ? `
               <div class="space-y-1.5">
                 ${s5WritingEval.grammar_fixes.map((f) => `
@@ -995,13 +1180,16 @@ function renderS5ReadWrite(el, data, container, ctx) {
                   </div>
                 `).join('')}
               </div>
-            ` : `<div class="p-2.5 rounded-lg badge-sage font-bold">✓ Bài viết đúng quy tắc cơ bản, khoảng trắng và đuôi câu tốt!</div>`}
-            ${s5WritingEval.natural_version && s5WritingEval.natural_version !== s5WritingText.trim() ? `
-              <div class="p-3 rounded-lg bg-[#edf7f1] border border-[#c7e6d4]">
-                <div class="font-bold text-[#1c6b45] uppercase text-[10px]">Gợi ý viết tự nhiên hơn</div>
-                <div class="kr text-sm text-[#172b30] mt-0.5">${s5WritingEval.natural_version}</div>
-              </div>
             ` : ''}
+
+            <!-- Bước 2: Sau khi chấm mới gợi ý nên viết gì -->
+            <div class="p-3 rounded-lg bg-[#edf7f1] border border-[#c7e6d4] space-y-1.5">
+              <div class="font-bold text-[#1c6b45] uppercase text-[10px]">💡 Bước 2 · Gợi ý nên viết gì / Cách viết tự nhiên hơn</div>
+              ${s5WritingEval.suggestion_guide ? `<div class="text-xs text-[#172b30]">${s5WritingEval.suggestion_guide}</div>` : ''}
+              ${s5WritingEval.natural_version && s5WritingEval.natural_version !== s5WritingText.trim() ? `
+                <div class="p-2 rounded-lg bg-white border border-[#c7e6d4] kr text-sm font-semibold text-[#172b30]">${s5WritingEval.natural_version}</div>
+              ` : ''}
+            </div>
           </div>
         ` : ''}
       </div>
@@ -1053,9 +1241,10 @@ function renderS6Workbook(el, lesson, data, container, ctx) {
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-amber">Phần 6 · Sách bài tập đầy đủ (Workbook · ${totalExercises} bài tập)</span>
-          <h3 class="font-extrabold text-base text-[#172b30] mt-1">Gồm đủ 4 dạng trong sách bài tập: Từ vựng · Ngữ pháp · Hội thoại · Dịch câu</h3>
+          <h3 class="font-extrabold text-base text-[#172b30] mt-1">Gồm đủ 4 dạng trong sách bài tập${data.wbPages ? ` (${data.wbPages})` : ''}: Từ vựng · Ngữ pháp · Hội thoại · Dịch câu</h3>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          ${data.wbPdf ? `<button id="wb-open-pdf" class="hn-btn-primary px-3 py-1.5 text-xs cursor-pointer">📘 Mở PDF Sách bài tập gốc</button>` : ''}
           <button id="wb-open-kb" class="hn-btn-soft px-3 py-1.5 text-xs cursor-pointer">⌨️ Bàn phím Hàn</button>
           ${workbookChecked ? `<span class="text-xs font-bold px-3 py-1.5 rounded-full ${totalCorrect / totalExercises >= 0.8 ? 'badge-sage' : 'badge-rose'}">Đúng ${totalCorrect}/${totalExercises} câu</span>` : ''}
         </div>
@@ -1138,16 +1327,21 @@ function renderS6Workbook(el, lesson, data, container, ctx) {
 
       ${trList.length ? `
         <div class="space-y-2.5">
-          <div class="text-xs font-extrabold text-[#15535e] uppercase">Bài 4: Dịch câu Việt → Hàn (Dùng bàn phím tiếng Hàn Online để gõ · ${trList.length} câu)</div>
+          <div class="text-xs font-extrabold text-[#15535e] uppercase">Bài 4: Dịch câu Việt → Hàn (Gõ phím hoặc 🎤 Nói câu dịch · ${trList.length} câu)</div>
           ${trList.map((t, idx) => {
             const val = wbTranslateTyped[idx] || '';
             const ok = val.trim().replace(/\s+/g, ' ') === t.answer;
+            const isMic = curMicTarget === `wbtr-${idx}`;
             return `
               <div class="p-3.5 rounded-xl border border-[#e1ebea] bg-[#fdfbf7] space-y-2">
-                <div class="text-sm font-bold text-[#172b30]">${idx + 1}. 🇻🇳 ${t.vi}</div>
-                <input data-wbtr="${idx}" type="text" value="${val}" placeholder="Gõ câu dịch tiếng Hàn tại đây..." class="w-full px-3 py-2 text-sm kr border rounded-xl bg-white ${
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-sm font-bold text-[#172b30]">${idx + 1}. 🇻🇳 ${t.vi}</div>
+                  <button data-wbtr-mic="${idx}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer shrink-0 ${isMic ? 'bg-[#a43d5d] text-white recording-pulse' : 'hn-btn-soft'}">${isMic ? '⏹ Dừng' : '🎤 Nói câu dịch'}</button>
+                </div>
+                <input data-wbtr="${idx}" type="text" value="${val}" placeholder="Gõ câu dịch hoặc bấm 🎤 Nói câu dịch..." class="w-full px-3 py-2 text-sm kr border rounded-xl bg-white ${
                   workbookChecked ? (ok ? 'border-[#4c6b22] font-bold text-[#4c6b22]' : 'border-[#a83d5d]') : 'border-[#e1ebea]'
                 }" />
+                ${isMic ? `<div class="p-2 rounded-lg bg-[#fdebf0] border border-[#fcb7c7] text-[11px] text-[#a43d5d] font-semibold">🎙️ Đang nghe câu dịch... <span id="wbtr-interim-${idx}" class="kr text-[#2b1d23]"></span></div>` : ''}
                 ${workbookChecked ? `<div class="text-xs flex items-center justify-between gap-2 ${ok ? 'text-[#4c6b22]' : 'text-[#15535e]'}"><span>Đáp án chuẩn: <strong class="kr">${t.answer}</strong></span><button data-wb-spk="${t.answer}" class="hn-btn-outline px-2 py-0.5 text-xs cursor-pointer">🔊 Nghe</button></div>` : ''}
               </div>
             `;
@@ -1162,7 +1356,31 @@ function renderS6Workbook(el, lesson, data, container, ctx) {
     </div>
   `;
 
+  document.getElementById('wb-open-pdf')?.addEventListener('click', () => {
+    showBookPage = true;
+    bookPageMode = 'wbpdf';
+    renderCurriculum(container, ctx);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   document.getElementById('wb-open-kb')?.addEventListener('click', () => ctx.toggleKoreanKeyboard(true));
+  el.querySelectorAll('[data-wbtr-mic]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const idx = Number(b.dataset.wbtrMic);
+      const tItem = trList[idx];
+      if (!tItem) return;
+      toggleCurriculumMic({
+        tag: `wbtr-${idx}`,
+        expectedKr: tItem.answer,
+        interimId: `wbtr-interim-${idx}`,
+        continuous: false,
+        onEvaluated: (spoken) => {
+          if (spoken) wbTranslateTyped[idx] = spoken;
+        },
+        container,
+        ctx
+      });
+    })
+  );
   el.querySelectorAll('[data-wbmcq]').forEach((b) =>
     b.addEventListener('click', () => {
       if (workbookChecked) return;
@@ -1323,7 +1541,13 @@ function renderLessonsGrid(el, lessons, ctx) {
       listeningAnswers = {};
       readingAnswers = {};
       workbookTyped = {};
+      wbMcqAnswers = {};
+      wbDialogueTyped = {};
+      wbTranslateTyped = {};
       workbookChecked = false;
+      s1DrillChecked = false;
+      s2DrillChecked = false;
+      s3DrillChecked = false;
       speakingFeedback = '';
       s3SpeechEval = null;
       vocabSpeechEval = {};

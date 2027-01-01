@@ -892,13 +892,36 @@ export function renderSeoulK1(container, ctx) {
                           </div>
                         ` : ''}
                         ${fEval ? `
-                          <div class="p-3.5 rounded-xl bg-[#f7ffe0]/80 border border-[#dce8b0] text-xs space-y-1.5">
-                            <div class="flex items-center justify-between">
-                              <span class="font-extrabold text-sm text-[#4c6b22]">📊 Điểm bài viết: ${fEval.score}/100</span>
-                              ${fEval.source === 'gemini' ? '<span class="px-2 py-0.5 rounded-full badge-teal text-[10px] font-bold">Gemini AI</span>' : '<span class="px-2 py-0.5 rounded-full bg-white border text-[10px] font-bold text-[#607377]">Chấm tự động</span>'}
+                          <div class="p-3.5 rounded-xl bg-white border border-[#e1ebea] text-xs space-y-2.5">
+                            <div class="p-2.5 rounded-lg border ${
+                              fEval.is_correct === 'correct'
+                                ? 'bg-[#edf7f1] border-[#b6dfc6] text-[#1c6b45]'
+                                : fEval.is_correct === 'almost'
+                                  ? 'bg-[#fdf7e6] border-[#f0dfa8] text-[#7a5508]'
+                                  : 'bg-[#fdebf0] border-[#f3b6c6] text-[#a43d5d]'
+                            } space-y-1">
+                              <div class="flex items-center justify-between gap-2">
+                                <span class="font-extrabold text-xs sm:text-sm">Bước 1 · ${fEval.verdict_title || `Điểm bài viết: ${fEval.score}/100`}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-white/80 text-[#172b30] font-bold tabular-nums">${fEval.score}/100</span>
+                              </div>
+                              <div class="leading-relaxed">${fEval.verdict_detail || fEval.comment || ''}</div>
                             </div>
-                            <div class="text-[#2b1d23] leading-relaxed">${fEval.comment || ''}</div>
-                            ${fEval.natural_version ? `<div class="kr font-bold text-[#15535e] pt-1 border-t border-[#dce8b0]">✨ Gợi ý tự nhiên như người Hàn: ${fEval.natural_version}</div>` : ''}
+                            ${(fEval.grammar_fixes || []).length ? `
+                              <div class="space-y-1">
+                                ${fEval.grammar_fixes.map((gf) => `
+                                  <div class="p-2 rounded-lg badge-rose">
+                                    <strong>${gf.issue}</strong> → <span class="kr font-bold">${gf.fix}</span>
+                                    <div class="opacity-85 mt-0.5">${gf.reason}</div>
+                                  </div>
+                                `).join('')}
+                              </div>
+                            ` : ''}
+                            <div class="p-2.5 rounded-lg bg-[#edf7f1] border border-[#c7e6d4] space-y-1">
+                              <div class="font-bold text-[#1c6b45] uppercase text-[10px]">💡 Bước 2 · Gợi ý nên viết gì / Cách viết tự nhiên hơn</div>
+                              ${fEval.suggestion_guide ? `<div class="text-[#172b30]">${fEval.suggestion_guide}</div>` : ''}
+                              ${fEval.natural_version ? `<div class="kr font-bold text-[#15535e]">${fEval.natural_version}</div>` : ''}
+                              ${fEval.natural_vi ? `<div class="text-[11px] text-[#607377]">🇻🇳 ${fEval.natural_vi}</div>` : ''}
+                            </div>
                           </div>
                         ` : ''}
                       </div>
